@@ -3,17 +3,17 @@ digraph G {
   node [shape=box,style="rounded,filled",fontname="DejaVu Sans",fontsize=11,margin="0.16,0.1",color="#b6c9dc",fillcolor="#edf4fa",fontcolor="#21354f"];
   edge [fontname="DejaVu Sans",fontsize=9,arrowsize=0.7,color="#60768b",fontcolor="#46596e"];
   sensor [label="ESP32 / Wokwi\nPotenciômetro + MPU6050\nLED / buzzer"];
-  app [label="App Android do cuidador\nAcelerômetro + estado + reconhecer",fillcolor="#fde8e8",color="#d88f8f"];
+  app [label="App Android do cuidador\nEstado + reconhecer alerta",fillcolor="#fde8e8",color="#d88f8f"];
   tunnel [label="Cloudflare Tunnel\nURL temporária (HTTPS no app)"];
   api [label="FastAPI\nHMAC (ESP32) / token (app) e autorização"];
-  fila [label="Fila FIFO\nasyncio.Queue (128 itens, 2 produtores)",fillcolor="#fff3de",color="#dca653"];
-  worker [label="Consumidor único\nMonitor / regra.py + contexto do celular"];
+  fila [label="Fila FIFO\nasyncio.Queue (128 lotes do ESP32)",fillcolor="#fff3de",color="#dca653"];
+  worker [label="Consumidor único\nMonitor / regra.py + contexto do MPU6050"];
   db [label="TimescaleDB\nleituras | eventos_estado | comandos",fillcolor="#e5f3e9",color="#8dbb9b"];
   ws [label="WebSocket autenticado\nPush dos estados",fillcolor="#ede7fb",color="#b39ed7"];
   painel [label="Painel do cuidador\nFC × tempo, histórico e comandos"];
   sensor -> tunnel [label="Produtor 1: POST lote / HMAC"];
-  app -> tunnel [label="Produtor 2: movimento / HTTPS + token"];
-  app -> tunnel [label="estado (2 s) e reconhecer alerta",style=dashed];
+  app -> tunnel [label="Produtor 2: reconhecer alerta / HTTPS + token",color="#ad7342"];
+  app -> tunnel [label="estado (2 s)",style=dashed];
   tunnel -> api;
   api -> fila;
   fila -> worker;
@@ -21,7 +21,7 @@ digraph G {
   worker -> ws [label="evento"];
   ws -> painel;
   db -> painel [label="histórico REST"];
-  painel -> api [label="Ciclo 2: reconhecer alerta",constraint=false,color="#ad7342"];
+  painel -> api [label="Produtor 2: reconhecer alerta",constraint=false,color="#ad7342"];
   api -> sensor [label="GET comando / ACK",constraint=false,color="#ad7342"];
   {rank=same; db;ws;}
   {rank=same; sensor;app;}

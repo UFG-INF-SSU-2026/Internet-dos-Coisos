@@ -19,7 +19,7 @@ Os comandos são para **PowerShell, na raiz do repositório**. O [guia detalhado
 | cloudflared | 2026.10.1 | Túnel rápido `trycloudflare.com`, com HTTPS válido |
 | ESP32 | Wokwi, ESP32 DevKit + MPU6050 | Bibliotecas em `marco4/produtor/libraries.txt` |
 | Android Studio | JDK embutido (`jbr`), SDK Platform 37 e build-tools 36 | Gradle 9.9.3 (wrapper), AGP 9.5.3, plugin Compose 2.4.21, Compose BOM 2026.09.00 |
-| Android (celular) | Android 8.0 ou mais novo (minSdk 26, targetSdk 37) | Precisa de acelerômetro e acesso à internet |
+| Android (celular) | Android 8.0 ou mais novo (minSdk 26, targetSdk 37) | Precisa de acesso à internet |
 
 ## 2. Preparar o ambiente Python
 
@@ -99,7 +99,7 @@ Sem o Wokwi, o script `.\.venv\Scripts\python.exe marco4\scripts\simular_sem_wok
 | Hypertable | O que guarda |
 |---|---|
 | `leituras` | Cada leitura do ESP32 (`ts`, `patient_id`, `device_id`, `lote_id`, `fc`, `g`) |
-| `eventos_estado` | Cada transição de estado com razão, média de FC e movimento, inclusive `movimento_no_celular` |
+| `eventos_estado` | Cada transição de estado com razão, média de FC e movimento |
 | `comandos` | `PENDENTE → ENTREGUE → EXECUTADO` de cada reconhecimento de alerta |
 
 Para comprovar a persistência depois de reiniciar a API:

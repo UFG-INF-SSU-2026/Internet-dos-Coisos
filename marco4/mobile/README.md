@@ -1,13 +1,14 @@
 # App Android do cuidador (Marco 4)
 
+O app é só do cuidador (D37): acompanha o estado do paciente e reconhece o alerta, o que o torna o segundo produtor (comando `RECONHECER_ALERTA`). Ele não envia leituras; o movimento do paciente vem do MPU6050 do ESP32.
+
 Kotlin + Jetpack Compose. Sem bibliotecas de rede extras (`HttpURLConnection` + `org.json`).
 O contrato com a API está em [`../contrato/app-v1.json`](../contrato/app-v1.json).
 
 | Arquivo | Papel |
 |---|---|
-| `Api.kt` | Login → token Bearer; estado; reconhecer alerta; envio do movimento. Só aceita `https://`. |
-| `Movimento.kt` | Acelerômetro: pico de \|aceleração/9,81 − 1\| (em g) entre dois envios. |
-| `MainActivity.kt` | ViewModel (consulta a cada 2 s, envio do movimento a cada 2 s) e as telas: login, estado (simples: estado, FC, movimento, dispositivo e o botão de reconhecer) e detalhes (cobertura, fila, gráfico da FC, transições e histórico do banco, como no painel web). |
+| `Api.kt` | Login → token Bearer; estado; histórico; reconhecer alerta. Só aceita `https://`. |
+| `MainActivity.kt` | ViewModel (consulta a cada 2 s) e as telas: login, estado (simples: estado, FC, movimento, dispositivo e o botão de reconhecer) e detalhes (cobertura, fila, gráfico da FC, transições e histórico do banco, como no painel web). |
 
 ## Segurança
 
@@ -33,13 +34,13 @@ Versões: Gradle 9.9.3 (wrapper no repositório), AGP 9.5.3 com Kotlin embutido,
 1. Suba banco → API → túnel (`cloudflared tunnel --url http://127.0.0.1:5000`) → Wokwi.
 2. No app, cole a URL `https://….trycloudflare.com`, entre com `cuidador01` e a senha do `.env`.
 3. Cenário de FC alta no Wokwi: o estado vai para **ATENCAO** e o botão **Reconhecer alerta** fica ativo.
-4. Balance o celular: o movimento passa a vir do celular (`fonte: celular`) e o alerta de FC alta é suprimido ou encerrado (`razao = movimento_no_celular`).
+4. Toque em **Reconhecer alerta**: o ESP32 silencia o buzzer e devolve o ACK; o estado continua **ATENCAO** até a regra encerrar o alerta.
+5. Movimento no MPU6050 do Wokwi: o app mostra "Em movimento" (medido pelo ESP32) e o alerta de FC alta é suprimido.
 
 ## Limitações conhecidas
 
 - O app faz polling a cada 2 s (não usa o WebSocket do painel).
-- O acelerômetro continua ligado enquanto o app está aberto, inclusive em segundo plano. Em produção, isso iria para um serviço em primeiro plano.
-- Testes de unidade na JVM: `.\gradlew.bat testDebugUnitTest` (27 testes em `app/src/test`, sobre `Logica.kt`). Os instrumentados estão na seção abaixo; os comportamentos de API do app estão cobertos em `marco4/testes/test_app_mobile.py`.
+- Testes de unidade na JVM: `.\gradlew.bat testDebugUnitTest` (20 testes em `app/src/test`, sobre `Logica.kt`). Os instrumentados estão na seção abaixo; os comportamentos de API do app estão cobertos em `marco4/testes/test_app_mobile.py`.
 
 ## Testes
 
@@ -47,4 +48,4 @@ Versões: Gradle 9.9.3 (wrapper no repositório), AGP 9.5.3 com Kotlin embutido,
 - Interface Compose no emulador: `./gradlew connectedDebugAndroidTest`.
 - Build do APK: `./gradlew assembleDebug`.
 
-Os testes instrumentados atuais verificam os campos do login e a recusa de uma URL HTTPS incompleta. Eles não substituem o teste de movimento com acelerômetro físico e Wokwi.
+Os testes instrumentados atuais verificam os campos do login e a recusa de uma URL HTTPS incompleta. Eles não substituem o ensaio com o Wokwi e a API.
