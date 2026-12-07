@@ -37,9 +37,6 @@ class Api(baseUrl: String) {
     suspend fun reconhecerAlerta(): JSONObject =
         chamar("POST", "/api/pacientes/$paciente/comando")
 
-    suspend fun enviarMovimento(intensidade: Double, capturadoEmMs: Long): JSONObject =
-        chamar("POST", "/api/app/leituras", corpoMovimento(paciente, intensidade, capturadoEmMs))
-
     private suspend fun chamar(
         metodo: String,
         rota: String,
