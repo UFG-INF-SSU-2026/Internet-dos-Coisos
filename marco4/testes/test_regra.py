@@ -125,7 +125,6 @@ class TestarSilencioAdaptativo(unittest.TestCase):
         self.assertEqual(m.ultimo_lote_em, 498.0)
         self.assertEqual(m.resumo['fcMedia'], 120.0)
         self.assertEqual(m.historico[-1]['razao'], 'condicao_persistiu')
-        self.assertIsNone(m.mov_app)
         self.assertEqual(m.persistencia, 0)
         self.assertEqual(len(m.intervalos), 2)
 

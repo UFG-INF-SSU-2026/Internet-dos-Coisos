@@ -26,10 +26,6 @@ AVALIACOES_PARA_ENTRAR = 2  # a condição precisa persistir em 2 avaliações s
 FC_MIN, FC_MAX = 30.0, 220.0
 G_REST_TOLERANCIA = 0.15    # |aceleração - 1 g| até 0,15 g = repouso
 G_MAX = 8.0
-# Marco 4: o celular do paciente é o segundo produtor (acelerômetro).
-# Se ele relatou movimento nos últimos MOV_APP_VALIDO_S segundos, esse contexto
-# prevalece sobre o MPU6050: paciente em movimento, alerta de FC alta suprimido.
-MOV_APP_VALIDO_S = 6
 
 
 def fc_valida(fc):
@@ -58,7 +54,6 @@ class Monitor:
         self.transicoes = 0
         self.resumo = {}
         self.historico = deque(maxlen=20)
-        self.mov_app = None          # (movimento, instante) da última leitura do celular
         self.intervalos = deque(maxlen=INTERVALOS_OBSERVADOS)   # segundos entre lotes recentes
 
     def restaurar(self, leituras, historico, agora, idade_ultimo_lote_s=0.0):
@@ -71,7 +66,6 @@ class Monitor:
 
         idade = max(0.0, float(idade_ultimo_lote_s))
         self.ultimo_lote_em = agora - idade if leituras else None
-        self.mov_app = None
         self.persistencia = 0
         self.historico.clear()
 
@@ -126,20 +120,6 @@ class Monitor:
         self.ultimo_lote_em = agora
         return self.avaliar(agora)
 
-    def registrar_movimento_app(self, intensidade, agora):
-        """Leitura do celular: intensidade = |aceleração - 1 g|, em g.
-
-        Só reavalia com leituras recentes do ESP32: sem FC não há o que suprimir, e
-        janela velha não pode tirar o paciente de DADOS_INSUFICIENTES.
-        A leitura do celular pode suprimir ou encerrar um alerta, mas não conta
-        para a persistência de entrada: o alerta continua exigindo 2 lotes do ESP32.
-        """
-        mov = 'REST' if intensidade <= G_REST_TOLERANCIA else 'ACTIVE'
-        self.mov_app = (mov, agora)
-        if self._em_silencio(agora):
-            return None
-        return self.avaliar(agora, conta_persistencia=False)
-
     def limite_silencio(self):
         """Segundos sem lote para declarar silêncio, conforme o ritmo observado."""
         if not self.intervalos:
@@ -154,19 +134,9 @@ class Monitor:
         fcs = [fc for fc, _ in self.amostras if fc is not None]
         movs = [m for _, m in list(self.amostras)[-JANELA_MOV:] if m != 'INVALIDO']
         repouso = movs.count('REST') >= movs.count('ACTIVE')
-        movimento_borda = 'INVALIDO' if not movs else ('REST' if repouso else 'ACTIVE')
-        movimento_final, fonte = movimento_borda, 'esp32'
-        if (self.mov_app and agora is not None
-                and agora - self.mov_app[1] <= MOV_APP_VALIDO_S
-                and self.mov_app[0] == 'ACTIVE'):
-            movimento_final, fonte = 'ACTIVE', 'celular'   # mudança de contexto
         return {
             'fcMedia': round(sum(fcs) / len(fcs), 1) if fcs else None,
-            'movimento': movimento_final,
-            'fonteMovimento': fonte,
-            'movimentoEsp32': movimento_borda,
-            'movimentoCelular': (self.mov_app[0] if self.mov_app and agora is not None
-                                 and agora - self.mov_app[1] <= MOV_APP_VALIDO_S else None),
+            'movimento': 'INVALIDO' if not movs else ('REST' if repouso else 'ACTIVE'),
             'coberturaFc': round(len(fcs) / JANELA_FC, 2),
             'coberturaMov': round(len(movs) / JANELA_MOV, 2),
         }
@@ -183,9 +153,7 @@ class Monitor:
             mantida = r['fcMedia'] > FC_LIMIAR_SAIDA and repouso
             if not mantida and self._tempo_minimo(agora):
                 self.persistencia = 0
-                razao = ('movimento_no_celular' if r['fonteMovimento'] == 'celular'
-                         else 'condicao_cessou')
-                return self._transitar('NORMAL', razao, agora)
+                return self._transitar('NORMAL', 'condicao_cessou', agora)
             return None
 
         condicao = r['fcMedia'] > FC_LIMIAR_ENTRADA and repouso
