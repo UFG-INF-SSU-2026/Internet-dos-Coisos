@@ -2,9 +2,9 @@
 
 Fluxo de leituras: ESP32 -> POST assinado -> fila FIFO -> regra.py
  -> armazenamento TimescaleDB (quando configurado) -> WebSocket -> painel.
-Segundo produtor (Marco 4): app Android -> POST /api/app/leituras com token
- -> mesma fila FIFO -> regra.py (mudança de contexto: paciente em movimento).
-Ciclo de comando: cuidador (painel ou app) -> API -> ESP32 -> ACK -> painel/app.
+Contexto de atividade: o MPU6050 do ESP32 (repouso ou movimento) vai no mesmo lote.
+Segundo produtor (Marco 4): o cuidador, pelo app Android (token) ou pelo painel,
+ produz o comando RECONHECER_ALERTA -> API -> ESP32 -> ACK -> painel/app.
 
 Fila, comandos e estado atual estão em memória. O histórico no TimescaleDB
 é persistente quando DATABASE_URL está configurada e a conexão funciona.
@@ -38,8 +38,6 @@ ONLINE_S = 10          # sem contato do ESP32 por 10 s (ou pelo limite adaptativ
 MAX_LEITURAS = 10      # o ESP32 manda 3 por lote; folga para atrasos
 JANELA_ASSINATURA_S = 120  # mensagem assinada há mais de 120 s é recusada (anti-repetição)
 TOKEN_APP_VALIDADE_S = 8 * 3600  # token do app vale um turno de 8 h; depois, novo login
-APP_ATRASO_MAX_S = 10      # leitura do celular capturada há mais de 10 s é descartada
-APP_ADIANTADA_MAX_S = 5    # tolera relógio do celular até 5 s adiantado
 
 
 def carregar_env_local():
@@ -104,10 +102,6 @@ def create_app():
         'contato_em': None,
         'hora_contato': None,
         'comando': None,                     # um comando por vez (ciclo 2)
-        'app_ultima_ms': None,               # capturadoEmMs da última leitura aceita do celular
-        'app_hora': None,
-        'app_recebidas': 0,
-        'app_descartadas': 0,
     }
 
     # Incremento do Marco 3: fila produtor-consumidor (em memoria), historico e WebSocket.
@@ -182,12 +176,6 @@ def create_app():
             'historico': list(reversed(monitor.historico)),
             'lotesRecebidos': dados['lotes'],
             'comando': dados['comando'],
-            'celular': {
-                'ultimaLeituraUtc': dados['app_hora'],
-                'recebidas': dados['app_recebidas'],
-                'descartadas': dados['app_descartadas'],
-                'movimento': monitor.resumo.get('movimentoCelular'),
-            },
             'fila': {
                 'pendentes': pipeline['fila'].qsize() if pipeline['fila'] else 0,
                 'enfileirados': pipeline['recebidos'],
@@ -240,25 +228,19 @@ def create_app():
             try:
                 if atraso_demo_ms:
                     await asyncio.sleep(atraso_demo_ms / 1000)
-                if origem == 'celular':
-                    # Aqui "leituras" é a intensidade do movimento (|a - 1 g|, em g).
-                    transicao = monitor.registrar_movimento_app(leituras, time.monotonic())
-                else:
-                    transicao = monitor.adicionar(leituras, time.monotonic())
+                transicao = monitor.adicionar(leituras, time.monotonic())
                 if transicao:
                     transicao['horaUtc'] = agora_utc()
-                if origem == 'esp32':
-                    for leitura in leituras:
-                        graficos.append({'recebidoEmUtc': agora_utc(),
-                                         'fc': leitura.get('fc'), 'g': leitura.get('g')})
+                for leitura in leituras:
+                    graficos.append({'recebidoEmUtc': agora_utc(),
+                                     'fc': leitura.get('fc'), 'g': leitura.get('g')})
                 pipeline['processados'] += 1
                 ultimos_lotes.append({'loteId': lote_id, 'origem': origem,
                                       'processadoEmUtc': agora_utc()})
                 # Persistencia opcional: nenhum problema no banco impede o alerta.
                 if temporal.configurado:
-                    if origem == 'esp32':
-                        await asyncio.to_thread(temporal.gravar_lote, device_id, patient_id,
-                                                lote_id, leituras, monitor.estado or 'SEM_DADOS')
+                    await asyncio.to_thread(temporal.gravar_lote, device_id, patient_id,
+                                            lote_id, leituras, monitor.estado or 'SEM_DADOS')
                     if transicao:
                         await asyncio.to_thread(temporal.gravar_transicao,
                                                 patient_id, dict(transicao))
@@ -374,52 +356,6 @@ def create_app():
         return {'token': tokens.dumps({'u': cuidador, 'p': patient_id}),
                 'tipo': 'Bearer', 'expiraEmSegundos': TOKEN_APP_VALIDADE_S,
                 'paciente': patient_id}
-
-    @app.post('/api/app/leituras', tags=['App'])
-    async def app_leituras(request: Request):
-        token = ler_token(request)
-        if not token:
-            return JSONResponse({'erro': 'Token invalido ou ausente'}, 401)
-        corpo = ler_json(await request.body())
-        if corpo is None:
-            return JSONResponse({'erro': 'Envie um objeto JSON'}, 400)
-        if corpo.get('entityId') != token.get('p'):
-            return JSONResponse({'erro': 'Sem permissao para este paciente'}, 403)
-        intensidade, capturado = corpo.get('intensidade'), corpo.get('capturadoEmMs')
-        if (isinstance(intensidade, bool) or not isinstance(intensidade, (int, float))
-                or not 0 <= intensidade <= 8 or isinstance(capturado, bool)
-                or not isinstance(capturado, int)):
-            return JSONResponse(
-                {'erro': 'Esperado {entityId, intensidade (0 a 8 g), capturadoEmMs}'}, 400)
-
-        # Leitura atrasada ou fora de ordem não pode mudar o contexto atual.
-        agora_ms = int(time.time() * 1000)
-        motivo = None
-        if agora_ms - capturado > APP_ATRASO_MAX_S * 1000:
-            motivo = 'atrasada'
-        elif capturado - agora_ms > APP_ADIANTADA_MAX_S * 1000:
-            motivo = 'relogio_adiantado'
-        elif dados['app_ultima_ms'] is not None and capturado <= dados['app_ultima_ms']:
-            motivo = 'fora_de_ordem'
-        if motivo:
-            dados['app_descartadas'] += 1
-            return JSONResponse({'erro': 'Leitura descartada', 'motivo': motivo,
-                                 'atrasoMs': agora_ms - capturado}, 422)
-
-        fila = iniciar_consumidor()
-        try:
-            futuro = asyncio.get_running_loop().create_future()
-            fila.put_nowait(('celular', f'app-{capturado}', float(intensidade), futuro))
-        except asyncio.QueueFull:
-            return JSONResponse({'erro': 'Fila cheia, tente novamente'}, 503)
-        dados['app_ultima_ms'] = capturado
-        dados['app_hora'] = agora_utc()
-        dados['app_recebidas'] += 1
-        pipeline['recebidos'] += 1
-        try:
-            return await asyncio.wait_for(futuro, timeout=8)
-        except asyncio.TimeoutError:
-            return JSONResponse({'erro': 'Processamento excedeu o tempo limite; confira a fila'}, 503)
 
     # ---------------- login do cuidador ----------------
     @app.get('/', include_in_schema=False)

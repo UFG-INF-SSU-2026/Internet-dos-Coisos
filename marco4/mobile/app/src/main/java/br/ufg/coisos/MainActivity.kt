@@ -82,7 +82,6 @@ class CuidadorViewModel(app: Application) : AndroidViewModel(app) {
     var erroRede: String? by mutableStateOf(null); private set
     var resumo: Resumo? by mutableStateOf(null); private set
     var aviso: String? by mutableStateOf(null); private set
-    var envioMovimento by mutableStateOf("aguardando sensor"); private set
 
     /** Tela de detalhes (painel técnico, paridade com o painel web) aberta sobre a principal. */
     var detalhes by mutableStateOf(false)
@@ -91,7 +90,6 @@ class CuidadorViewModel(app: Application) : AndroidViewModel(app) {
     var origemHistorico by mutableStateOf<String?>(null); private set
     var erroHistorico by mutableStateOf<String?>(null); private set
 
-    private val movimento = Movimento(app)
     private var tarefas = listOf<Job>()
 
     fun entrar(senha: String) {
@@ -118,7 +116,6 @@ class CuidadorViewModel(app: Application) : AndroidViewModel(app) {
     fun sair(motivo: String? = null) {
         tarefas.forEach { it.cancel() }
         tarefas = emptyList()
-        movimento.parar()
         api = null
         resumo = null
         detalhes = false
@@ -168,8 +165,6 @@ class CuidadorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun iniciarLacos(cliente: Api) {
-        movimento.iniciar()
-        if (!movimento.disponivel) envioMovimento = "celular sem acelerômetro"
         tarefas = listOf(
             // D25: polling REST a cada 2 s no app; a Web usa WebSocket.
             viewModelScope.launch {
@@ -188,27 +183,10 @@ class CuidadorViewModel(app: Application) : AndroidViewModel(app) {
                     delay(INTERVALO_MS)
                 }
             },
-            // Segundo produtor: intensidade do movimento com a hora de captura.
-            viewModelScope.launch {
-                while (isActive) {
-                    delay(INTERVALO_MS)
-                    val intensidade = movimento.coletar() ?: continue
-                    envioMovimento = try {
-                        val resposta = cliente.enviarMovimento(intensidade, System.currentTimeMillis())
-                        "%.2f g enviado (%s)".format(java.util.Locale.ROOT, intensidade, resposta.texto("movimento"))
-                    } catch (e: ErroApi) {
-                        if (e.codigo == 401) { sair("Sessão expirou, entre de novo"); return@launch }
-                        "leitura descartada: ${e.message}"
-                    } catch (e: Exception) {
-                        "falha ao enviar: ${e.message}"
-                    }
-                }
-            },
         )
     }
 
     override fun onCleared() {
-        movimento.parar()
         tarefas.forEach { it.cancel() }
     }
 }
@@ -348,8 +326,7 @@ fun TelaEstado(vm: CuidadorViewModel) {
             r != null -> {
                 CartaoEstado(r)
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val fonte = when (r.fonteMovimento) { "celular" -> "medido pelo celular"; "esp32" -> "medido pelo ESP32"; else -> null }
-                    Info("Movimento", textoMovimento(r.movimento), fonte,
+                    Info("Movimento", textoMovimento(r.movimento), "medido pelo ESP32",
                         Modifier.weight(1f).fillMaxHeight())
                     Info("Dispositivo", if (r.online) "Conectado" else "Sem contato",
                         "última leitura ${horaLocal(r.ultimoContato)}", Modifier.weight(1f).fillMaxHeight())
@@ -369,9 +346,6 @@ fun TelaEstado(vm: CuidadorViewModel) {
         vm.aviso?.let { Faixa(it) }
 
         Spacer(Modifier.weight(1f))
-        Text("Balance o celular para simular o paciente em movimento. Sensor: ${vm.envioMovimento}",
-            color = Apagado, fontSize = 12.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
     }
 }
 
@@ -428,14 +402,10 @@ fun TelaDetalhes(vm: CuidadorViewModel) {
             }
             Text("Último contato do ESP32: ${horaLocal(r.ultimoContato)}", color = Apagado, fontSize = 12.sp)
         }
-        Secao("Persistência e segundo produtor") {
+        Secao("Persistência") {
             Text("Banco temporal: ${r.persistencia}")
             r.erroPersistencia?.let { Text("Erro de persistência: $it", color = MaterialTheme.colorScheme.error) }
             if (r.gravacoesNaoPersistidas > 0) Text("Gravações não persistidas: ${r.gravacoesNaoPersistidas}")
-            Text("Movimento do celular: ${r.movimentoCelular}")
-            Text("Leituras do celular: ${r.celularRecebidas} recebidas · ${r.celularDescartadas} descartadas")
-            Text("Última leitura: ${horaLocal(r.celularUltimaLeitura)}", color = Apagado, fontSize = 12.sp)
-            Text("Acelerômetro: ${vm.envioMovimento}", color = Apagado, fontSize = 12.sp)
         }
         Secao("Histórico no banco temporal") {
             Button(onClick = vm::consultarHistorico, enabled = !vm.consultandoHistorico,

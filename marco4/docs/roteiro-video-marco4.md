@@ -1,6 +1,6 @@
 # Roteiro do vídeo — Marco 4 (até 15 minutos)
 
-**O que o vídeo precisa mostrar (enunciado):** os 4 integrantes; o app como segundo produtor; e as quatro verificações: fluxo e contexto, persistência, segurança, falha e recuperação.
+**O que o vídeo precisa mostrar (enunciado):** os 4 integrantes; o app do cuidador, que é o segundo produtor ao reconhecer o alerta (D37); e as quatro verificações: fluxo e contexto, persistência, segurança, falha e recuperação.
 O roteiro segue o combinado do grupo: **4 blocos de 3 min, 12 min no total** (3 min de folga para o limite de 15).
 
 | Pessoa | Integrante | Parte |
@@ -23,10 +23,10 @@ Na raiz do repositório, na `main` atualizada:
 | 4 | Wokwi no VS Code: `pio run` em `marco4/produtor` → **F1 → Wokwi: Start Simulator** | Serial com `lote N: HTTP 200` |
 | 5 | App: instalar `marco4/apk/coisos-cuidador.apk` no emulador ou no celular e **fazer login antes de gravar** (URL do túnel, `cuidador01`, senha) | Tela principal com "Tudo bem" e "Conectado" |
 | 6 | Deixar abertos: o README (diagrama da arquitetura), o painel web logado em `http://127.0.0.1:5000/login`, um terminal SQL (`psql` ou o SQL Editor do Tiger Cloud), o [run do CI](https://github.com/UFG-INF-SSU-2026/Internet-dos-Coisos/actions/workflows/testes.yml) e o [`artigo.pdf`](artigo.pdf) | — |
-| 7 | Gravação: tela inteira com áudio; janelas do app (emulador com a opção de sensores aberta, em *Extended controls → Virtual sensors*), Wokwi e terminal lado a lado | Testar 10 s de gravação antes |
+| 7 | Gravação: tela inteira com áudio; janelas do app (emulador), Wokwi e terminal lado a lado | Testar 10 s de gravação antes |
 | 8 | Aquecer os testes: rodar uma vez `python -m pytest -q` em `marco4/testes` e `.\gradlew.bat testDebugUnitTest` em `marco4/mobile` | A segunda execução do Gradle leva segundos, não minutos |
 
-Se for o emulador: o "balançar o celular" é feito em *Virtual sensors → Accelerometer*, mexendo os eixos; a rede do celular é desligada pela barra de notificações (Wi-Fi e dados).
+Se for o emulador: a rede do celular é desligada pela barra de notificações (Wi-Fi e dados).
 
 ## Roteiro
 
@@ -36,7 +36,7 @@ Cada bloco cobre os tópicos combinados; a coluna "Verificação" mostra onde ap
 
 | Tempo | Na tela | O que dizer | Verificação |
 |---|---|---|---|
-| 0:00–0:40 | README (topo) | **Problema e objetivo:** FC alta durante o esforço gera falso alerta; o objetivo é decidir o alerta pelo contexto de atividade do paciente, com um segundo produtor, o acelerômetro do celular | — |
+| 0:00–0:40 | README (topo) | **Problema e objetivo:** FC alta durante o esforço gera falso alerta; o objetivo é decidir o alerta pelo contexto de atividade do paciente, medido pelo MPU6050 do ESP32; o cuidador, pelo app, é o segundo produtor ao reconhecer o alerta | — |
 | 0:40–1:40 | Diagrama do README (seção de arquitetura) | ESP32 no Wokwi e app Android como produtores; API FastAPI com fila FIFO única e um consumidor; regra com estado, tempo e validade do contexto; TimescaleDB; painel web e app; comando de volta ao ESP32 com ACK | — |
 | 1:40–2:20 | README, tabela de segurança | **Autenticação e autorização:** ESP32 com HMAC-SHA256 sobre horário, método, rota e corpo (mensagem alterada ou antiga = 401); painel com sessão e senha em hash scrypt; app com token Bearer de 8 h e só HTTPS; vínculo `esp32-borda-01 → patient-0042 → cuidador01` (fora dele = 403). Nenhum segredo no repositório nem no APK. *Opcional:* rodar os comandos abaixo (401, 403, 200) | 3. Segurança |
 | 2:20–2:40 | `docs/` | Documentação técnica: decisões (D1–D36), verificação com o registro do ensaio, guia de implantação | — |
@@ -59,8 +59,8 @@ O app já deve estar logado antes deste bloco (login fora do vídeo, para não m
 | Tempo | Na tela | O que dizer | Verificação |
 |---|---|---|---|
 | 6:00–6:30 | App | **O aplicativo:** a tela principal mostra **"Atenção"**, a FC, o movimento medido pelo ESP32 e o dispositivo **Conectado**; o botão de reconhecer só aparece com alerta | 1. Fluxo |
-| 6:30–7:30 | App + sensores do emulador (ou o celular na mão) | **Acelerômetro e contexto:** balançar → "Em movimento, medido pelo celular", e o estado vira **"Tudo bem"** com a FC ainda alta (razão `movimento_no_celular`): o segundo produtor mudou a decisão. Parar → o alerta volta em ~20 s | 1. Contexto |
-| 7:30–8:15 | App + serial do Wokwi | **Reconhecer alerta:** o quadro mostra "Enviado", "Entregue" e "Alarme silenciado no dispositivo"; na serial, o ESP32 executa o comando, o buzzer para e o ACK volta; o botão some | 1. Fluxo |
+| 6:30–7:30 | App + serial do Wokwi | **Segundo produtor, reconhecer alerta:** o cuidador toca no botão; o quadro mostra "Enviado", "Entregue" e "Alarme silenciado no dispositivo"; na serial, o ESP32 executa o comando, o buzzer para e o ACK volta; o botão some. O LED continua aceso e o estado segue **"Atenção"**: só a regra encerra o alerta | 1. Fluxo |
+| 7:30–8:15 | Wokwi + app | **Contexto:** tecla **`4`** no Wokwi (FC alta com o MPU6050 em movimento) → o app mostra "Em movimento, medido pelo ESP32" e o estado vira **"Tudo bem"** com a FC ainda alta. Tecla **`2`** → repouso de novo, e o alerta volta | 1. Contexto |
 | 8:15–9:00 | App | **Falha e recuperação:** desligar a rede do celular → faixa "Sem conexão. Mostrando o último estado recebido."; religar → volta em ~3 s, sem novo login. *Se sobrar tempo:* tecla **`f`** no Wokwi → o ESP32 entra em modo local e o app mostra "Sem contato" | 4. Falha e recuperação |
 
 ### Pessoa 4 — Felipe Alves: persistência e testes (09:00–12:00)

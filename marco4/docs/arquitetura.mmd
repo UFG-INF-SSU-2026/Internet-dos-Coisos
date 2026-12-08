@@ -1,17 +1,17 @@
 flowchart TD
     S["FC simulada: potenciômetro/cenários + MPU6050"] --> ESP["ESP32 no Wokwi: mede, LED/buzzer e modo local"]
-    CEL["App Android do cuidador: acelerômetro + tela de estado"]
+    CEL["App Android do cuidador: estado + reconhecer alerta"]
     ESP -->|"Produtor 1: lotes de 3 leituras - HTTP + HMAC"| T["Túnel temporário Cloudflare"]
     ESP -->|"GET comando + POST ack - HMAC"| T
-    CEL -->|"Produtor 2: movimento com capturadoEmMs - HTTPS + token"| T
-    CEL -->|"login, estado (2 s), reconhecer alerta - HTTPS + token"| T
+    CEL -->|"login, estado (2 s) - HTTPS + token"| T
+    CEL -->|"Produtor 2: reconhecer alerta - HTTPS + token"| T
     T --> API["FastAPI: valida HMAC/token, identidade e vínculo"]
-    API --> Q["Fila asyncio.Queue FIFO - 128 itens, 2 produtores"]
+    API --> Q["Fila asyncio.Queue FIFO - 128 lotes do ESP32"]
     Q --> W["Consumidor único + regra.py: estado e contexto"]
     W --> DB["TimescaleDB: 3 hypertables - leituras / eventos_estado / comandos"]
     W --> WS["WebSocket: evento de estado autenticado"]
     WS --> UI["Painel web do cuidador"]
     DB -->|"GET /api/pacientes/id/historico"| UI
-    UI -->|"POST reconhecer alerta - sessão"| API
+    UI -->|"Produtor 2: reconhecer alerta - sessão"| API
     API -->|"GET do ESP32 retorna comando"| ESP
     ESP -->|"ACK recebido pela API"| API

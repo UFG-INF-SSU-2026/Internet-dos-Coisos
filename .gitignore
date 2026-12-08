@@ -24,3 +24,6 @@ marco4/docs/artigo/*.aux
 marco4/docs/artigo/*.log
 marco4/docs/artigo/*.out
 marco4/produtor/.pio/
+
+# Saidas geradas localmente
+dist/

@@ -7,15 +7,14 @@ Não precisa de Wokwi, banco nem rede: a API roda no próprio processo
 Mede:
   1. latência de processamento na API (HMAC/token + fila FIFO + regra);
   2. custo do login do app (scrypt);
-  3. tempos de decisão da regra em segundos simulados;
-  4. efeito da mudança de contexto (alertas com e sem o celular);
-  5. descarte de leituras do celular com atrasos sintéticos.
+  3. ciclo de reconhecimento: comando do cuidador + entrega ao ESP32 + ACK;
+  4. tempos de decisão da regra em segundos simulados;
+  5. efeito do contexto de atividade (MPU6050 do ESP32) nos alertas.
 """
 import hashlib
 import hmac
 import json
 import os
-import random
 import secrets
 import statistics
 import sys
@@ -47,9 +46,9 @@ def criar_cliente():
         return TestClient(modulo_app.create_app())
 
 
-def assinar(rota, corpo):
+def assinar(rota, corpo, metodo='POST'):
     ts = str(int(time.time()))
-    msg = f'{ts}\nPOST {rota}\n'.encode() + corpo
+    msg = f'{ts}\n{metodo} {rota}\n'.encode() + corpo
     return {'X-Timestamp': ts, 'X-Assinatura': hmac.new(CHAVE.encode(), msg, hashlib.sha256).hexdigest(),
             'Content-Type': 'application/json'}
 
@@ -80,15 +79,6 @@ def medir_latencias():
         assert r.status_code == 200
     token = r.json()['token']
 
-    moves = []
-    base = int(time.time() * 1000)
-    for i in range(N):
-        inicio = time.perf_counter()
-        r = cliente.post('/api/app/leituras', headers={'Authorization': f'Bearer {token}'},
-                         json={'entityId': 'patient-0042', 'intensidade': 0.3, 'capturadoEmMs': base + i})
-        moves.append((time.perf_counter() - inicio) * 1000)
-        assert r.status_code == 200, r.text
-
     estados = []
     for _ in range(N):
         inicio = time.perf_counter()
@@ -96,29 +86,52 @@ def medir_latencias():
         estados.append((time.perf_counter() - inicio) * 1000)
     cliente.close()
     return {'lote ESP32 (HMAC + fila + regra)': resumo_ms(lotes),
-            'leitura do app (token + fila + regra)': resumo_ms(moves),
             'consulta de estado pelo app (token)': resumo_ms(estados),
             'login do app (scrypt n=2^14)': resumo_ms(logins)}
 
 
+def medir_reconhecimento():
+    """Ciclo 2 (segundo produtor): o cuidador reconhece pelo app, o ESP32 busca e confirma."""
+    relogio = [1000.0]
+    with patch('app.time.monotonic', lambda: relogio[0]):
+        cliente = criar_cliente()
+        for i in range(5):                            # FC 120 em repouso até ATENCAO
+            relogio[0] += 3
+            corpo = json.dumps({'deviceId': 'esp32-borda-01', 'entityId': 'patient-0042',
+                                'loteId': f'rec-{i}', 'leituras': [{'fc': 120, 'g': 1.0}] * 3}).encode()
+            cliente.post('/api/leituras', content=corpo, headers=assinar('/api/leituras', corpo))
+        token = cliente.post('/api/app/login', json={'usuario': 'cuidador01', 'senha': SENHA}).json()['token']
+        app_cab = {'Authorization': f'Bearer {token}'}
+        rota_cmd = '/api/dispositivo/comando?deviceId=esp32-borda-01&entityId=patient-0042'
+        comandos, ciclos = [], []
+        for _ in range(N):
+            inicio = time.perf_counter()
+            r = cliente.post('/api/pacientes/patient-0042/comando', headers=app_cab)
+            comandos.append((time.perf_counter() - inicio) * 1000)
+            assert r.status_code == 201, r.text
+            cmd = cliente.get(rota_cmd, headers=assinar(rota_cmd, b'', 'GET')).json()
+            ack = json.dumps({'deviceId': 'esp32-borda-01', 'entityId': 'patient-0042',
+                              'commandId': cmd['commandId']}).encode()
+            r = cliente.post('/api/dispositivo/comando/ack', content=ack,
+                             headers=assinar('/api/dispositivo/comando/ack', ack))
+            ciclos.append((time.perf_counter() - inicio) * 1000)
+            assert r.json()['status'] == 'EXECUTADO', r.text
+        cliente.close()
+    return {'reconhecer alerta pelo app (token + comando)': resumo_ms(comandos),
+            'ciclo completo (comando + entrega ao ESP32 + ACK)': resumo_ms(ciclos)}
+
+
 # ---------------- regra com relógio simulado ----------------
-LOTE_S, APP_S = 3, 2
+LOTE_S = 3
 
 
-def simular(duracao_s, fc_em, celular_ativo_em=lambda t: None, inicio_fc_alta=None):
-    """Lote de 3 leituras a cada 3 s; leitura do celular a cada 2 s. Devolve as transições."""
+def simular(duracao_s, fc_em, g_em=lambda t: 1.0):
+    """Lote de 3 leituras (FC e aceleração do MPU6050) a cada 3 s. Devolve as transições."""
     m, eventos = Monitor(), []
-    for t in range(0, duracao_s + 1):
-        if t % APP_S == 0:
-            intensidade = celular_ativo_em(t)
-            if intensidade is not None:
-                ev = m.registrar_movimento_app(intensidade, t)
-                if ev:
-                    eventos.append((t, ev['estado'], ev['razao']))
-        if t % LOTE_S == 0 and t > 0:
-            ev = m.adicionar([{'fc': fc_em(t - k), 'g': 1.0} for k in (2, 1, 0)], t)
-            if ev:
-                eventos.append((t, ev['estado'], ev['razao']))
+    for t in range(LOTE_S, duracao_s + 1, LOTE_S):
+        ev = m.adicionar([{'fc': fc_em(t - k), 'g': g_em(t - k)} for k in (2, 1, 0)], t)
+        if ev:
+            eventos.append((t, ev['estado'], ev['razao']))
     return eventos
 
 
@@ -139,52 +152,23 @@ def medir_regra():
     r['FC em 95 bpm (entre 92 e 100) encerra o alerta?'] = 'nao (histerese)' if not saida95 else 'sim'
     r['tempo ate NORMAL depois que a FC cai para 85 bpm'] = f'{primeira(ev, "NORMAL", 100) - 100} s'
 
-    # Mudança de contexto em 10 minutos de FC 120 bpm.
-    sem = simular(600, lambda t: 120)
-    com = simular(600, lambda t: 120, celular_ativo_em=lambda t: 0.6)
-    r['alertas em 10 min de FC 120 sem celular'] = str(sum(1 for _, e, _ in sem if e == 'ATENCAO'))
-    r['alertas em 10 min de FC 120 com celular em movimento'] = str(sum(1 for _, e, _ in com if e == 'ATENCAO'))
-    # Celular começa a balançar com o alerta ativo; depois para.
-    ev = simular(200, lambda t: 120, celular_ativo_em=lambda t: 0.6 if 60 <= t < 120 else 0.02)
-    t_fim = primeira(ev, 'NORMAL', 60)
-    razao = next(z for t, e, z in ev if t == t_fim and e == 'NORMAL')
-    r['alerta ativo: tempo ate NORMAL depois de balancar o celular'] = f'{t_fim - 60} s ({razao})'
-    r['celular fica parado (envia repouso): tempo ate o alerta voltar'] = \
-        f'{primeira(ev, "ATENCAO", 120) - 120} s'
-    ev = simular(200, lambda t: 120, celular_ativo_em=lambda t: 0.6 if 60 <= t < 120 else None)
-    r['celular para de enviar: tempo ate o alerta voltar'] = f'{primeira(ev, "ATENCAO", 120) - 120} s'
+    # Contexto de atividade (MPU6050) em 10 minutos de FC 120 bpm.
+    rep = simular(600, lambda t: 120)
+    mov = simular(600, lambda t: 120, g_em=lambda t: 1.6)
+    r['alertas em 10 min de FC 120 em repouso'] = str(sum(1 for _, e, _ in rep if e == 'ATENCAO'))
+    r['alertas em 10 min de FC 120 em movimento'] = str(sum(1 for _, e, _ in mov if e == 'ATENCAO'))
+    # Paciente começa a se mexer com o alerta ativo (60 s) e para aos 120 s.
+    ev = simular(200, lambda t: 120, g_em=lambda t: 1.6 if 60 <= t < 120 else 1.0)
+    r['alerta ativo: tempo ate NORMAL depois que o paciente se mexe'] = f'{primeira(ev, "NORMAL", 60) - 60} s'
+    r['paciente volta ao repouso: tempo ate o alerta voltar'] = f'{primeira(ev, "ATENCAO", 120) - 120} s'
     return r
-
-
-def medir_descartes(semente=42, n=2000):
-    """Atraso de rede sintético (exponencial, média 2 s) + 5% de leituras retidas 12-30 s."""
-    rnd = random.Random(semente)
-    ultima, aceitas, motivos = None, 0, {'atrasada': 0, 'fora_de_ordem': 0}
-    eventos = []
-    for i in range(n):
-        captura = i * 2000
-        atraso = rnd.expovariate(1 / 2000)
-        if rnd.random() < 0.05:
-            atraso = rnd.uniform(12000, 30000)
-        eventos.append((captura + atraso, captura))
-    for chegada, captura in sorted(eventos):
-        if chegada - captura > 10_000:
-            motivos['atrasada'] += 1
-        elif ultima is not None and captura <= ultima:
-            motivos['fora_de_ordem'] += 1
-        else:
-            aceitas += 1
-            ultima = captura
-    return {'leituras sinteticas': str(n), 'aceitas': f'{aceitas} ({100 * aceitas / n:.1f}%)',
-            'descartadas por atraso > 10 s': str(motivos['atrasada']),
-            'descartadas fora de ordem': str(motivos['fora_de_ordem'])}
 
 
 if __name__ == '__main__':
     print(f'# Avaliacao Marco 4 | Python {sys.version.split()[0]} | {sys.platform}')
     for titulo, bloco in [('Latencia na API (em processo, sem rede)', medir_latencias()),
-                          ('Regra com relogio simulado (lote a cada 3 s, celular a cada 2 s)', medir_regra()),
-                          ('Validade das leituras do celular (semente 42)', medir_descartes())]:
+                          ('Ciclo de reconhecimento (segundo produtor: cuidador)', medir_reconhecimento()),
+                          ('Regra com relogio simulado (lote a cada 3 s)', medir_regra())]:
         print(f'\n## {titulo}')
         for nome, valor in bloco.items():
             print(f'- {nome}: {valor}')

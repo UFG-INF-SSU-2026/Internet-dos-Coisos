@@ -14,8 +14,9 @@ Em `marco4/testes`, com as dependências instaladas:
 
 A suíte não precisa de Wokwi, banco ou rede. A API roda dentro do processo com `TestClient`, as credenciais são geradas por teste, o relógio monotônico é controlado e o TimescaleDB é trocado por um objeto simulado (`FakeHistorico`).
 
-**Resultado registrado:** 54 testes aprovados, 2 deles contra o TimescaleDB real (`test_temporal_real.py`, que sem `DATABASE_URL` é pulado).
-- Execução local: [`evidencias/testes-api.txt`](evidencias/testes-api.txt), com Python 3.14 e o TimescaleDB do ensaio em Docker. Os testes mais novos cobrem o silêncio adaptativo e o `online` que acompanha o ritmo dos lotes (D32).
+**Resultado registrado (07/12/2026, depois da D37):** 46 testes, 2 deles contra o TimescaleDB real (`test_temporal_real.py`, que sem `DATABASE_URL` é pulado).
+- Execução local: [`evidencias/testes-api.txt`](evidencias/testes-api.txt), com Python 3.14: 44 aprovados e os 2 do TimescaleDB pulados, porque o banco não estava ligado; eles rodam no CI.
+- Antes da D37 eram 54 testes; saíram os 8 do celular como produtor de movimento (leituras do app, validade, atraso e contexto do celular), e entraram 2: o app não envia leituras e o contexto vem do MPU6050.
 - CI no GitHub Actions: roda a cada push na `main`, com Python 3.10 e 3.12 ([histórico de execuções](https://github.com/UFG-INF-SSU-2026/Internet-dos-Coisos/actions/workflows/testes.yml)). A primeira execução, com 42 testes, foi o [run 46039476817](https://github.com/UFG-INF-SSU-2026/Internet-dos-Coisos/actions/runs/46039476817) no merge `6f1a443`. Os relatórios JUnit ficam nos artefatos `relatorio-junit-py3.10` e `relatorio-junit-py3.12`.
 
 **Atualização PR #6 — CI em 27/11/2026:** a suíte Python reportou 56 casos, com zero falhas, zero erros e zero ignorados, nas matrizes Python 3.10 e 3.12. O job usou um serviço TimescaleDB real (timescale/timescaledb:latest-pg17) e executou test_temporal_real.py. O teste confirmou DDL, gravação, consulta e reconstrução do snapshot de leituras, transições e comando. O relatório JUnit da execução está nos artefatos relatorio-junit-py3.10 e relatorio-junit-py3.12 do [run 46068110548](https://github.com/UFG-INF-SSU-2026/Internet-dos-Coisos/actions/runs/46068110548).
@@ -27,7 +28,7 @@ A suíte não precisa de Wokwi, banco ou rede. A API roda dentro do processo com
 | `test_api.py` | `api/app.py` (rotas do ESP32 e do painel) | Autenticação HMAC, autorização dispositivo/paciente/cuidador, ciclo 1 e ciclo 2, `online` adaptativo | 13 |
 | `test_melhorias.py` | `app.py` (fila, WebSocket, histórico) | Fila FIFO, WebSocket autenticado, `/api/saude` sem dados pessoais | 6 |
 | `test_consolidacao.py` | `app.py` + `temporal.py` + `gerar_config.py` | Gravação, consulta, ciclo de comando, reinício com snapshot e segredos fora do Git | 5 |
-| `test_app_mobile.py` | `app.py` (rotas do app) + `regra.py` (contexto) | Token do app, segundo produtor, validade e atraso, mudança de contexto, ciclo 2 pelo app | 15 |\n| `test_temporal_real.py` | `armazenamento.py` + TimescaleDB | DDL, hypertables, gravação, consulta e recuperação de dados reais | 1 |
+| `test_app_mobile.py` | `app.py` (rotas do app do cuidador) | Token do app, 401 e 403, o app não envia leituras, contexto vindo do MPU6050, ciclo 2 (segundo produtor) pelo app | 7 |
 | `test_temporal_real.py` | `temporal.py` + `app.py` com TimescaleDB real | Gravação, consulta e restauração após reinício; comando pendente entregue pela API nova | 2 |
 
 ### Testes de unidade do app Android
@@ -38,18 +39,16 @@ Em `marco4/mobile`, rodam na JVM, sem emulador:
 .\gradlew.bat testDebugUnitTest
 ```
 
-A lógica que não depende do Android fica em [`Logica.kt`](../mobile/app/src/main/java/br/ufg/coisos/Logica.kt). O `Movimento`, a `Api` e a tela usam essas funções, então o teste exercita o mesmo código do APK.
+A lógica que não depende do Android fica em [`Logica.kt`](../mobile/app/src/main/java/br/ufg/coisos/Logica.kt). A `Api` e a tela usam essas funções, então o teste exercita o mesmo código do APK.
 
 | Classe de teste | Função exercitada | O que comprova | Testes |
 |---|---|---|---|
-| `IntensidadeTest` | `intensidadeMovimento` | Celular parado dá 0 em qualquer posição; a sacudida do ensaio (0,83 g) passa de 0,15 g; tremor pequeno fica abaixo | 5 |
 | `UrlTest` | `urlDaApi` | Só aceita `https://`; recusa `http://`, vazio e URL sem esquema | 4 |
-| `CorpoMovimentoTest` | `corpoMovimento` | Corpo igual ao contrato `app-v1`; intensidade limitada a 0–8 | 2 |
-| `ResumoTest` | `Resumo.de` | Leitura do `/estado`; campos nulos viram "—" (regressão do ensaio 2.0); cobertura, fila, persistência e histórico do painel de detalhes; botão bloqueado com comando em andamento | 7 |
+| `ResumoTest` | `Resumo.de` | Leitura do `/estado`; campos nulos viram "—" (regressão do ensaio 2.0); cobertura, fila, persistência e histórico do painel de detalhes; botão bloqueado com comando em andamento ou paciente em movimento | 7 |
 | `ApresentacaoTest` | `aparenciaDoEstado`, `textoMovimento`, `textoComando`, `horaLocal` | Textos da tela em português; FC arredondada; hora da API no fuso do celular | 4 |
 | `ComandoDoAlertaTest` | `Resumo.de` (`comandoDesteAlerta`) | O reconhecimento só aparece, e o botão só some, para o alerta atual (regressão do ensaio completo) | 5 |
 
-**Resultado registrado:** 27 testes de unidade aprovados (15 do Marco 4, 3 do painel do PR #6 e 9 da interface simples e do ensaio completo). Os 2 testes instrumentados Compose (tela de login) rodam no emulador do CI.
+**Resultado registrado (07/12/2026):** 20 testes de unidade aprovados. Antes da D37 eram 27; saíram os 7 do acelerômetro (`IntensidadeTest`) e do corpo do envio de movimento (`CorpoMovimentoTest`). Os 2 testes instrumentados Compose (tela de login) rodam no emulador do CI.
 - Execução local: [`evidencias/testes-app.txt`](evidencias/testes-app.txt).
 - CI: job `app-android` do mesmo workflow. Roda os testes, gera o APK e guarda os artefatos `relatorio-junit-app` e `coisos-cuidador-debug-apk`.
 
@@ -63,34 +62,31 @@ Foram acrescentados os seguintes testes. Os testes Python e JVM passaram, inclus
 
 **Conferência da junção com o #7 (27/11, 21:20–21:25):** APK deste branch no emulador, API reiniciada com o TimescaleDB do ensaio e o ESP32 do Wokwi enviando lotes. Ao iniciar, a API restaurou do banco as transições e o último comando (`cmd-57bee09c`, executado às 19:05:08), que aparecem em "Ver detalhes"; a tela principal não mostra esse reconhecimento, porque ele é de um alerta anterior. A consulta ao histórico respondeu com `origem: TimescaleDB`, e o voltar do sistema leva à tela principal. Prints: [principal](evidencias/app/juncao/j1-principal.png), [detalhes](evidencias/app/juncao/j2-detalhes.png) e [histórico do banco](evidencias/app/juncao/j3-historico-banco.png).
 
-O estado restaurado usa até 10 leituras recentes, até 20 transições e o registro de status mais recente do comando. Movimento do celular, fila FIFO e contadores da sessão não são restaurados. Se o banco estiver indisponível, a API inicia em memória vazia.
+O estado restaurado usa até 10 leituras recentes, até 20 transições e o registro de status mais recente do comando. A fila FIFO e os contadores da sessão não são restaurados. Se o banco estiver indisponível, a API inicia em memória vazia.
 
 ### Entradas, resultado esperado e resultado observado
 
 | Requisito | Entrada e ação | Resultado esperado e observado | Teste |
 |---|---|---|---|
-| Dois produtores na mesma fila | Lote do ESP32 e depois leitura de movimento do app | Os dois passam pelo mesmo consumidor FIFO, nesta ordem: `ultimosLotesProcessados` = `esp32`, `celular`. **Observado: passou.** | `test_leituras_do_celular_passam_pela_fila` |
+| App só do cuidador | App autenticado tenta `POST /api/app/leituras` | 404/405: a rota não existe, e o estado não tem bloco `celular`. **Observado: passou.** | `test_app_nao_envia_leituras` |
 | Decisão | Lotes com FC 120 bpm em repouso | `NORMAL` → `ATENCAO` só depois de 2 avaliações e com a janela coberta. **Observado: passou.** | `test_fc_alta_em_repouso_precisa_persistir`, `test_ciclo1_leituras_viram_estado_no_painel` |
-| Mudança de contexto | FC 120 bpm, MPU6050 em repouso e celular balançando (0,6 g) | Nunca entra em `ATENCAO`; `fonteMovimento = celular`; reconhecer alerta devolve 409. **Observado: passou.** | `test_movimento_do_celular_suprime_alerta` |
-| Contexto encerra alerta | `ATENCAO` ativo e, depois de 5 s, o celular reporta 0,8 g | Volta para `NORMAL` com `razao = movimento_no_celular`. **Observado: passou.** | `test_celular_parado_mantem_alerta_e_balancar_encerra` |
-| Validade do contexto | Celular balança uma vez e para de enviar por 10 s | O contexto expira (mais de 6 s) e a FC alta volta a gerar `ATENCAO`. **Observado: passou.** | `test_contexto_do_celular_expira`, `test_contexto_vale_por_poucos_segundos` |
-| Celular não acelera o alerta | 1 lote com FC alta e várias leituras do celular parado | `ATENCAO` só depois do 2º lote do ESP32; leituras do celular não contam para a persistência. **Observado: passou.** | `test_leitura_do_celular_nao_acelera_o_alerta` |
-| Atraso | Leitura do celular capturada há 15 s, com relógio 30 s adiantado, e uma mais antiga que a última aceita | 422 com `atrasada`, `relogio_adiantado` e `fora_de_ordem`; o contador mostra 1 recebida e 3 descartadas. **Observado: passou.** | `test_leitura_do_celular_atrasada_e_rejeitada` |
-| Resposta (ciclo 2) | Cuidador reconhece o alerta, o ESP32 busca o comando e envia ACK | `PENDENTE → ENTREGUE → EXECUTADO`; com token, o comando registra `canal = app`. **Observado: passou.** | `test_ciclo2_comando_e_ack`, `test_app_reconhece_alerta_com_token` |
+| Mudança de contexto | FC 120 bpm com o MPU6050 em movimento (1,6 g) | Nunca entra em `ATENCAO`; `movimento = ACTIVE`; reconhecer alerta devolve 409. **Observado: passou.** | `test_contexto_vem_do_mpu6050_do_esp32`, `test_movimento_ativo_nao_gera_alerta` |
+| Resposta (ciclo 2, segundo produtor) | Cuidador reconhece o alerta, o ESP32 busca o comando e envia ACK | `PENDENTE → ENTREGUE → EXECUTADO`; com token, o comando registra `canal = app`. **Observado: passou.** | `test_ciclo2_comando_e_ack`, `test_app_reconhece_alerta_com_token` |
 | Persistência | 3 lotes, transição e comando com o banco simulado | Grava 3 lotes, a transição e `PENDENTE`, `ENTREGUE` e `EXECUTADO`; `/historico` responde com `origem = TimescaleDB`. **Observado: passou.** | `test_grava_leituras_transicoes_e_retorna_historico`, `test_grava_atuacoes_no_segundo_ciclo` |
-| Identidade inválida | Token inválido, vazio, com esquema `Basic`, forjado com outro segredo ou expirado | 401 no estado, no comando e nas leituras do app. **Observado: passou.** | `test_token_invalido_401`, `test_token_expirado_401` |
+| Identidade inválida | Token inválido, vazio, com esquema `Basic`, forjado com outro segredo ou expirado | 401 no estado e no comando. **Observado: passou.** | `test_token_invalido_401`, `test_token_expirado_401` |
 | Identidade inválida (ESP32) | Sem assinatura, chave errada, corpo alterado ou assinatura de 300 s atrás | 401. **Observado: passou.** | `test_assinatura_do_dispositivo`, `test_corpo_alterado_invalida_assinatura`, `test_mensagem_antiga_recusada` |
 | Fora da permissão | Cuidador autenticado acessando `patient-9999` (sessão ou token); ESP32 não vinculado | 403. **Observado: passou.** | `test_token_de_outro_paciente_403`, `test_cuidador_nao_ve_outro_paciente`, `test_dispositivo_nao_vinculado` |
 | Papéis | ESP32 tentando criar comando; cuidador tentando forjar ACK | 401 nos dois casos. **Observado: passou.** | `test_ciclo2_quem_pode_o_que` |
-| Celular durante a falha do ESP32 | Paciente em `DADOS_INSUFICIENTES` por silêncio e chega uma leitura do celular | Continua em `DADOS_INSUFICIENTES`; a janela antiga não é reavaliada. **Observado: passou.** | `test_celular_nao_tira_de_dados_insuficientes_com_esp32_em_silencio` |
 | Falha de comunicação | 40 s sem lote do ESP32 (13 s no teste da regra) | `DADOS_INSUFICIENTES` com `razao = sem_leituras_recentes` e `online = false`. **Observado: passou.** O retorno com novos lotes é verificado no ensaio 2.4. | `test_ciclo1_silencio_vira_dados_insuficientes`, `test_silencio_vira_dados_insuficientes` |
 | Segredos fora do Git | `gerar_config.py` em pasta temporária, rodado duas vezes | Cria `.env` e `config.h` com a mesma chave e não sobrescreve na segunda execução. **Observado: passou.** | `test_gera_config_e_preserva_em_segunda_execucao`, `test_recria_config_esp32_quando_env_ja_existe` |
 
 ### Medições reprodutíveis
 
-O script [`../scripts/avaliar.py`](../scripts/avaliar.py) mede, sem rede nem banco, a latência de processamento na API, o custo do login, os tempos de decisão da regra com relógio simulado e o descarte de leituras atrasadas. A saída registrada está em [`evidencias/avaliacao.txt`](evidencias/avaliacao.txt), e os números são discutidos no artigo.
+O script [`../scripts/avaliar.py`](../scripts/avaliar.py) mede, sem rede nem banco, a latência de processamento na API, o custo do login, o ciclo de reconhecimento (comando do cuidador, entrega ao ESP32 e ACK) e os tempos de decisão da regra com relógio simulado, inclusive o efeito do movimento medido pelo MPU6050. A saída registrada está em [`evidencias/avaliacao.txt`](evidencias/avaliacao.txt), e os números são discutidos no artigo.
 
 ## 2. Ensaio com o sistema completo
+
+> **Registro histórico:** os ensaios desta seção foram feitos em 27/11/2026, antes da decisão D37 (07/12/2026). Naquela versão, o app também enviava o movimento do celular; os passos com o acelerômetro do emulador e a razão `movimento_no_celular` não valem mais. O contexto de atividade agora vem só do MPU6050 do ESP32 (tecla `4` no Wokwi), e o app é só do cuidador.
 
 O ensaio completo foi feito em 27/11/2026, com todas as peças ligadas ao mesmo tempo:
 - **ESP32:** Wokwi do VS Code, com o sensor de pulso (D34) e o gateway local até a API (D33).
@@ -252,9 +248,9 @@ O ensaio também encontrou falhas de DNS na rede da máquina (o `cloudflared` re
 | Item | Situação | Impacto |
 |---|---|---|
 | TimescaleDB real no CI | ✅ Executado no PR #6 com serviço TimescaleDB, em Python 3.10 e 3.12 | Exercitou DDL, hypertables, gravação, consulta e restauração de dados; o banco real também foi verificado no ensaio completo (2.2) |
-| Celular físico | O app foi verificado no emulador; o acelerômetro e a rede de um aparelho real não foram testados (decisão do grupo) | Diferenças de sensor, fabricante ou rede móvel não foram observadas |
+| Celular físico | O app foi verificado no emulador; a rede de um aparelho real não foi testada (decisão do grupo) | Diferenças de fabricante ou rede móvel não foram observadas |
 | Testes instrumentados do app | Dois testes Compose (tela de login) no CI; as telas de estado e de detalhes são verificadas no ensaio | Regressões de layout dessas telas dependem de teste manual |
 | TLS no ESP32 | Não implementado (D17) | Leituras sintéticas podem ser lidas no caminho |
-| Recuperar o estado e o comando pendente depois de reiniciar a API | ✅ Teste do ciclo de reinício e teste de integração TimescaleDB passaram no PR #6 | Restaura leituras, transições e último comando; fila FIFO e movimento do celular continuam voláteis. Ensaio com o sistema montado ainda precisa ser registrado |
+| Recuperar o estado e o comando pendente depois de reiniciar a API | ✅ Teste do ciclo de reinício e teste de integração TimescaleDB passaram no PR #6 | Restaura leituras, transições e último comando; a fila FIFO continua volátil. Ensaio com o sistema montado ainda precisa ser registrado |
 
 Os itens estão declarados como limitações ou pendências no [README](../README.md#limitações-e-pendências).

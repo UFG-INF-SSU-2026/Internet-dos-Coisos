@@ -8,7 +8,7 @@ O sistema simula o acompanhamento de **frequência cardíaca (FC)** e **moviment
 
 ## Marco 4 (entrega de 27/11/2026): versão atual
 
-O Marco 4 acrescenta o **app Android do cuidador** como segundo produtor: o acelerômetro do celular cria a mudança de contexto que suprime o alerta de FC alta. Ele também traz o token do app, testes novos e o CI com relatório JUnit.
+O Marco 4 acrescenta o **app Android do cuidador**: ele acompanha o estado e é o segundo produtor ao reconhecer o alerta, que silencia o buzzer do ESP32. O contexto que suprime o alerta de FC alta vem do MPU6050 do ESP32. O Marco 4 também traz o token do app, testes novos e o CI com relatório JUnit.
 
 | Entrega | Onde está |
 |---|---|

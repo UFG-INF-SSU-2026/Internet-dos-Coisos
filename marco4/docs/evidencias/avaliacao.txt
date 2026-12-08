@@ -1,25 +1,21 @@
-# commit a94e70b | comando (na raiz): python marco4/scripts/avaliar.py | Windows 11, 2026-11-27 14:33 -0300
+# commit 1bd3740 | comando (na raiz): python marco4/scripts/avaliar.py | Windows 11, 2026-12-07 20:50 -0300 | notebook na bateria (plano Equilibrado): latencias ~2,4x maiores que na execucao de 27/11 (login scrypt: 158 ms contra 65 ms), entao compare as proporcoes e nao os valores absolutos
 # Avaliacao Marco 4 | Python 3.14.4 | win32
 
 ## Latencia na API (em processo, sem rede)
-- lote ESP32 (HMAC + fila + regra): media 5.17 ms | mediana 4.45 ms | p95 8.09 ms | n=300
-- leitura do app (token + fila + regra): media 4.19 ms | mediana 4.08 ms | p95 5.00 ms | n=300
-- consulta de estado pelo app (token): media 5.07 ms | mediana 4.76 ms | p95 5.97 ms | n=300
-- login do app (scrypt n=2^14): media 65.67 ms | mediana 64.84 ms | p95 72.68 ms | n=20
+- lote ESP32 (HMAC + fila + regra): media 13.33 ms | mediana 10.65 ms | p95 23.87 ms | n=300
+- consulta de estado pelo app (token): media 11.88 ms | mediana 11.76 ms | p95 13.24 ms | n=300
+- login do app (scrypt n=2^14): media 157.59 ms | mediana 158.67 ms | p95 183.10 ms | n=20
 
-## Regra com relogio simulado (lote a cada 3 s, celular a cada 2 s)
+## Ciclo de reconhecimento (segundo produtor: cuidador)
+- reconhecer alerta pelo app (token + comando): media 19.53 ms | mediana 20.81 ms | p95 24.89 ms | n=300
+- ciclo completo (comando + entrega ao ESP32 + ACK): media 59.56 ms | mediana 63.60 ms | p95 72.98 ms | n=300
+
+## Regra com relogio simulado (lote a cada 3 s)
 - tempo ate NORMAL a partir do inicio (janela cheia): 9 s
 - tempo ate ATENCAO depois que a FC sobe para 120 bpm: 9 s
 - FC em 95 bpm (entre 92 e 100) encerra o alerta?: nao (histerese)
 - tempo ate NORMAL depois que a FC cai para 85 bpm: 2 s
-- alertas em 10 min de FC 120 sem celular: 1
-- alertas em 10 min de FC 120 com celular em movimento: 0
-- alerta ativo: tempo ate NORMAL depois de balancar o celular: 0 s (movimento_no_celular)
-- celular fica parado (envia repouso): tempo ate o alerta voltar: 3 s
-- celular para de enviar: tempo ate o alerta voltar: 9 s
-
-## Validade das leituras do celular (semente 42)
-- leituras sinteticas: 2000
-- aceitas: 1564 (78.2%)
-- descartadas por atraso > 10 s: 114
-- descartadas fora de ordem: 322
+- alertas em 10 min de FC 120 em repouso: 1
+- alertas em 10 min de FC 120 em movimento: 0
+- alerta ativo: tempo ate NORMAL depois que o paciente se mexe: 3 s
+- paciente volta ao repouso: tempo ate o alerta voltar: 6 s

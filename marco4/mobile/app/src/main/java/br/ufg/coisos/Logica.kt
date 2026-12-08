@@ -5,17 +5,7 @@ import org.json.JSONObject
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
-
-const val GRAVIDADE = 9.80665
-const val INTENSIDADE_MAX = 8.0
-
-fun intensidadeMovimento(x: Float, y: Float, z: Float): Double {
-    val modulo = sqrt((x * x + y * y + z * z).toDouble())
-    return abs(modulo / GRAVIDADE - 1.0)
-}
 
 fun urlDaApi(digitada: String): String {
     val base = digitada.trim().trimEnd('/')
@@ -24,12 +14,6 @@ fun urlDaApi(digitada: String): String {
     }
     return base
 }
-
-fun corpoMovimento(paciente: String, intensidade: Double, capturadoEmMs: Long): JSONObject =
-    JSONObject()
-        .put("entityId", paciente)
-        .put("intensidade", intensidade.coerceIn(0.0, INTENSIDADE_MAX))
-        .put("capturadoEmMs", capturadoEmMs)
 
 fun JSONObject.texto(chave: String, padrao: String = "—"): String =
     if (isNull(chave) || !has(chave)) padrao else optString(chave, padrao)
@@ -79,9 +63,6 @@ data class Resumo(
     val fcMedia: String,
     val fcMediaValor: Double?,
     val movimento: String,
-    val fonteMovimento: String,
-    val movimentoEsp32: String,
-    val movimentoCelular: String,
     val coberturaFc: String,
     val coberturaMov: String,
     val online: Boolean,
@@ -97,9 +78,6 @@ data class Resumo(
     val persistencia: String,
     val erroPersistencia: String?,
     val gravacoesNaoPersistidas: Int,
-    val celularUltimaLeitura: String,
-    val celularRecebidas: Int,
-    val celularDescartadas: Int,
     val comandoId: String?,
     val comandoStatus: String?,
     val comandoConfirmadoEm: String?,
@@ -124,7 +102,6 @@ data class Resumo(
         fun de(j: JSONObject): Resumo {
             val r = j.optJSONObject("resumo") ?: JSONObject()
             val fila = j.optJSONObject("fila") ?: JSONObject()
-            val celular = j.optJSONObject("celular") ?: JSONObject()
             val comando = j.optJSONObject("comando")
             val fc = r.numero("fcMedia")
             val coberturaFc = r.numero("coberturaFc")
@@ -141,9 +118,6 @@ data class Resumo(
                 fcMedia = fc?.let { "%.1f bpm".format(java.util.Locale.ROOT, it) } ?: "—",
                 fcMediaValor = fc,
                 movimento = r.texto("movimento"),
-                fonteMovimento = r.texto("fonteMovimento"),
-                movimentoEsp32 = r.texto("movimentoEsp32"),
-                movimentoCelular = r.texto("movimentoCelular"),
                 coberturaFc = coberturaFc?.let { "${(it * 100).roundToInt()}%" } ?: "—",
                 coberturaMov = coberturaMov?.let { "${(it * 100).roundToInt()}%" } ?: "—",
                 online = j.optBoolean("online"),
@@ -165,9 +139,6 @@ data class Resumo(
                 persistencia = j.texto("persistenciaTemporal", "não configurada"),
                 erroPersistencia = if (j.isNull("erroPersistencia")) null else j.texto("erroPersistencia"),
                 gravacoesNaoPersistidas = j.optInt("gravacoesNaoPersistidas"),
-                celularUltimaLeitura = celular.texto("ultimaLeituraUtc"),
-                celularRecebidas = celular.optInt("recebidas"),
-                celularDescartadas = celular.optInt("descartadas"),
                 comandoId = comando?.texto("commandId"),
                 comandoStatus = status,
                 comandoConfirmadoEm = comando?.let {
