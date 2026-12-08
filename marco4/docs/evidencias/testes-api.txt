@@ -1,53 +1,54 @@
-# Execucao da suite da API - 2026-12-07 20:48 -0300
-# commit 1bd3740 (mais as mudancas de documentacao deste branch) | Python 3.14.4 | Windows 11 | sem DATABASE_URL: os 2 testes de test_temporal_real.py sao pulados localmente e rodam no CI com TimescaleDB real
+# Execucao da suite da API - 2026-12-08 17:20 -0300
+# branch marco4-sincroniza-reconhecimento (sobre 33a2158) | Python 3.14.6 | Windows 11 | sem DATABASE_URL: os 2 testes de test_temporal_real.py sao pulados localmente e rodam no CI com TimescaleDB real
 # comando (em marco4/testes): python -m pytest -v -p no:cacheprovider test_regra.py test_api.py test_melhorias.py test_consolidacao.py test_app_mobile.py test_temporal_real.py
 
 ============================= test session starts =============================
-platform win32 -- Python 3.14.4, pytest-9.2.0, pluggy-1.7.0 -- <venv>\Scripts\python.exe
-rootdir: C:\projetos\Internet-dos-Coisos\marco4\testes
+platform win32 -- Python 3.14.6, pytest-9.2.0, pluggy-1.7.0 -- <repo>\.venv\Scripts\python.exe
+rootdir: <repo>\marco4\testes
 plugins: anyio-4.16.0
-collecting ... collected 46 items
+collecting ... collected 47 items
 
 test_regra.py::TestarRegra::test_classificacao_das_leituras PASSED       [  2%]
 test_regra.py::TestarRegra::test_fc_alta_em_repouso_precisa_persistir PASSED [  4%]
 test_regra.py::TestarRegra::test_histerese_na_saida PASSED               [  6%]
 test_regra.py::TestarRegra::test_movimento_ativo_nao_gera_alerta PASSED  [  8%]
 test_regra.py::TestarRegra::test_poucos_dados_e_depois_normal PASSED     [ 10%]
-test_regra.py::TestarRegra::test_sensor_ausente PASSED                   [ 13%]
-test_regra.py::TestarRegra::test_silencio_vira_dados_insuficientes PASSED [ 15%]
+test_regra.py::TestarRegra::test_sensor_ausente PASSED                   [ 12%]
+test_regra.py::TestarRegra::test_silencio_vira_dados_insuficientes PASSED [ 14%]
 test_regra.py::TestarSilencioAdaptativo::test_falha_real_ainda_detectada_com_teto PASSED [ 17%]
 test_regra.py::TestarSilencioAdaptativo::test_restaurar_reconstroi_janela_estado_historico_e_silencio_adaptativo PASSED [ 19%]
 test_regra.py::TestarSilencioAdaptativo::test_ritmo_normal_mantem_8_s PASSED [ 21%]
 test_regra.py::TestarSilencioAdaptativo::test_sem_nenhum_lote_nao_declara_silencio PASSED [ 23%]
-test_regra.py::TestarSilencioAdaptativo::test_simulador_lento_nao_alterna_com_dados_insuficientes PASSED [ 26%]
-test_regra.py::TestarSilencioAdaptativo::test_uma_queda_isolada_nao_desloca_a_mediana PASSED [ 28%]
-test_api.py::TestarApi::test_assinatura_do_dispositivo PASSED            [ 30%]
-test_api.py::TestarApi::test_ciclo1_leituras_viram_estado_no_painel PASSED [ 32%]
+test_regra.py::TestarSilencioAdaptativo::test_simulador_lento_nao_alterna_com_dados_insuficientes PASSED [ 25%]
+test_regra.py::TestarSilencioAdaptativo::test_uma_queda_isolada_nao_desloca_a_mediana PASSED [ 27%]
+test_api.py::TestarApi::test_assinatura_do_dispositivo PASSED            [ 29%]
+test_api.py::TestarApi::test_ciclo1_leituras_viram_estado_no_painel PASSED [ 31%]
 test_api.py::TestarApi::test_ciclo1_silencio_vira_dados_insuficientes PASSED [ 34%]
 test_api.py::TestarApi::test_ciclo2_comando_e_ack PASSED                 [ 36%]
-test_api.py::TestarApi::test_ciclo2_quem_pode_o_que PASSED               [ 39%]
-test_api.py::TestarApi::test_corpo_alterado_invalida_assinatura PASSED   [ 41%]
-test_api.py::TestarApi::test_cuidador_nao_ve_outro_paciente PASSED       [ 43%]
-test_api.py::TestarApi::test_dispositivo_nao_vinculado PASSED            [ 45%]
-test_api.py::TestarApi::test_login_errado_certo_e_logout PASSED          [ 47%]
-test_api.py::TestarApi::test_lote_invalido PASSED                        [ 50%]
-test_api.py::TestarApi::test_mensagem_antiga_recusada PASSED             [ 52%]
-test_api.py::TestarApi::test_online_acompanha_o_ritmo_dos_lotes PASSED   [ 54%]
-test_api.py::TestarApi::test_sem_login_nao_ve_paciente PASSED            [ 56%]
-test_melhorias.py::TestarMelhorias::test_endpoint_saude_sem_dados_pessoais PASSED [ 58%]
-test_melhorias.py::TestarMelhorias::test_fila_evidencia_ordem_e_contadores PASSED [ 60%]
+test_api.py::TestarApi::test_ciclo2_quem_pode_o_que PASSED               [ 38%]
+test_api.py::TestarApi::test_ciclo2_um_reconhecimento_por_alerta PASSED  [ 40%]
+test_api.py::TestarApi::test_corpo_alterado_invalida_assinatura PASSED   [ 42%]
+test_api.py::TestarApi::test_cuidador_nao_ve_outro_paciente PASSED       [ 44%]
+test_api.py::TestarApi::test_dispositivo_nao_vinculado PASSED            [ 46%]
+test_api.py::TestarApi::test_login_errado_certo_e_logout PASSED          [ 48%]
+test_api.py::TestarApi::test_lote_invalido PASSED                        [ 51%]
+test_api.py::TestarApi::test_mensagem_antiga_recusada PASSED             [ 53%]
+test_api.py::TestarApi::test_online_acompanha_o_ritmo_dos_lotes PASSED   [ 55%]
+test_api.py::TestarApi::test_sem_login_nao_ve_paciente PASSED            [ 57%]
+test_melhorias.py::TestarMelhorias::test_endpoint_saude_sem_dados_pessoais PASSED [ 59%]
+test_melhorias.py::TestarMelhorias::test_fila_evidencia_ordem_e_contadores PASSED [ 61%]
 test_melhorias.py::TestarMelhorias::test_fila_processa_e_preserva_estado PASSED [ 63%]
 test_melhorias.py::TestarMelhorias::test_historico_protegido PASSED      [ 65%]
-test_melhorias.py::TestarMelhorias::test_websocket_envia_estado_ao_receber_leituras PASSED [ 67%]
-test_melhorias.py::TestarMelhorias::test_websocket_precisa_sessao PASSED [ 69%]
-test_consolidacao.py::TestarPersistenciaIntegrada::test_grava_atuacoes_no_segundo_ciclo PASSED [ 71%]
-test_consolidacao.py::TestarPersistenciaIntegrada::test_grava_leituras_transicoes_e_retorna_historico PASSED [ 73%]
+test_melhorias.py::TestarMelhorias::test_websocket_envia_estado_ao_receber_leituras PASSED [ 68%]
+test_melhorias.py::TestarMelhorias::test_websocket_precisa_sessao PASSED [ 70%]
+test_consolidacao.py::TestarPersistenciaIntegrada::test_grava_atuacoes_no_segundo_ciclo PASSED [ 72%]
+test_consolidacao.py::TestarPersistenciaIntegrada::test_grava_leituras_transicoes_e_retorna_historico PASSED [ 74%]
 test_consolidacao.py::TestarPersistenciaIntegrada::test_reinicio_reconstroi_estado_e_comando_pendente PASSED [ 76%]
 test_consolidacao.py::TestarCredenciaisPrivadas::test_gera_config_e_preserva_em_segunda_execucao PASSED [ 78%]
 test_consolidacao.py::TestarCredenciaisPrivadas::test_recria_config_esp32_quando_env_ja_existe PASSED [ 80%]
 test_app_mobile.py::TestarAppMobile::test_app_nao_envia_leituras PASSED  [ 82%]
-test_app_mobile.py::TestarAppMobile::test_app_reconhece_alerta_com_token PASSED [ 84%]
-test_app_mobile.py::TestarAppMobile::test_contexto_vem_do_mpu6050_do_esp32 PASSED [ 86%]
+test_app_mobile.py::TestarAppMobile::test_app_reconhece_alerta_com_token PASSED [ 85%]
+test_app_mobile.py::TestarAppMobile::test_contexto_vem_do_mpu6050_do_esp32 PASSED [ 87%]
 test_app_mobile.py::TestarAppMobile::test_login_app_devolve_token_e_senha_errada_401 PASSED [ 89%]
 test_app_mobile.py::TestarAppMobile::test_token_de_outro_paciente_403 PASSED [ 91%]
 test_app_mobile.py::TestarAppMobile::test_token_expirado_401 PASSED      [ 93%]
@@ -57,9 +58,9 @@ test_temporal_real.py::TestarTimescaleDBReal::test_api_nova_restaura_alerta_e_en
 test_temporal_real.py::TestarTimescaleDBReal::test_grava_consulta_e_restaura_os_dados_persistidos SKIPPED [100%]
 
 ============================== warnings summary ===============================
-<venv>\Lib\site-packages\fastapi\testclient.py:1
-  <venv>/site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+..\..\.venv\Lib\site-packages\fastapi\testclient.py:1
+  <venv>\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======== 44 passed, 2 skipped, 1 warning, 4 subtests passed in 13.58s =========
+========= 45 passed, 2 skipped, 1 warning, 4 subtests passed in 4.70s =========

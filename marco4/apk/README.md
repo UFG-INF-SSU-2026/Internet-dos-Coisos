@@ -4,9 +4,11 @@ Gerado a partir de `marco4/mobile` com `gradlew assembleDebug` (ver `../mobile/R
 
 | Arquivo | Versão | Pacote | SHA-256 |
 |---|---|---|---|
-| `coisos-cuidador.apk` | 4.0 (versionCode 1), debug | `br.ufg.coisos.cuidador` | `f8cf1a76978b516d0fee73f8cdbe0303713a612a37a27abfe54165f3c41731c0` |
+| `coisos-cuidador.apk` | 4.0 (versionCode 1), debug | `br.ufg.coisos.cuidador` | `edb9a402ef4130e4c99ffac9c8918db4672d4e0258bfc9a7dfb2efef36a7bc9a` |
 
-Compilado em 07/12/2026 depois da decisão D37: o app é só do cuidador e não usa mais o acelerômetro do celular. Mantém a tela principal simples e a tela "Ver detalhes" do PR #6.
+Compilado em 08/12/2026, depois do ensaio com o painel (D38): o botão de reconhecer segue a mesma regra da API e do painel, a FC alta em movimento aparece como "explicada pelo movimento" e um alerta já reconhecido tem mensagem própria. Continua só do cuidador, sem o acelerômetro do celular (D37), com a tela principal simples e a tela "Ver detalhes" do PR #6.
+
+A versão de 07/12 (D37) tinha SHA-256 `f8cf1a76978b516d0fee73f8cdbe0303713a612a37a27abfe54165f3c41731c0`. As duas foram assinadas com chaves de debug de máquinas diferentes: para trocar uma pela outra no mesmo aparelho, desinstale antes.
 
 A versão do vídeo, compilada a partir da `main` depois do PR #8 (commit `5d61ff4`), tinha SHA-256 `9b50736c1312a6f9dccb0afa99f56c1275d3dfbe99366d3968fc16af6193bfde` e ainda enviava o movimento do celular.
 

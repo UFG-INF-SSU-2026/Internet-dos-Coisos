@@ -179,6 +179,23 @@ class TestarApi(unittest.TestCase):
         self.assertEqual(self.client.get(ESTADO).json()['comando']['status'], 'EXECUTADO')
         self.assertEqual(self.esp32_get(BUSCAR).json(), {})
 
+    def test_ciclo2_um_reconhecimento_por_alerta(self):
+        # Mesma regra do app e do painel: depois do EXECUTADO, o mesmo alerta não gera outro comando.
+        self.entrar()
+        self.enviar_lotes(120, 5)
+        cmd = self.client.post(COMANDO).json()['commandId']
+        self.esp32_get(BUSCAR)
+        self.esp32_post(ACK, self.ack(cmd))
+        repetido = self.client.post(COMANDO)
+        self.assertEqual(repetido.status_code, 409)
+        self.assertIn('reconhecido', repetido.json()['erro'])
+        self.assertEqual(self.esp32_get(BUSCAR).json(), {})               # nada novo para o ESP32
+        self.enviar_lotes(80, 5)                                           # o alerta termina
+        self.assertEqual(self.client.get(ESTADO).json()['estado'], 'NORMAL')
+        self.enviar_lotes(120, 5)                                          # um alerta novo
+        self.assertEqual(self.client.get(ESTADO).json()['estado'], 'ATENCAO')
+        self.assertEqual(self.client.post(COMANDO).status_code, 201)
+
     def test_ciclo2_quem_pode_o_que(self):
         self.enviar_lotes(120, 5)
         sem_sessao = self.client.post(COMANDO, headers=assinar('POST', COMANDO))

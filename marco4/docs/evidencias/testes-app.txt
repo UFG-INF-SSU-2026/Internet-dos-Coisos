@@ -1,8 +1,10 @@
-# ./gradlew testDebugUnitTest (marco4/mobile), 07/12/2026 20:48, JDK do Android Studio, commit 1bd3740
+# ./gradlew testDebugUnitTest (marco4/mobile), 08/12/2026 17:20, JDK do Android Studio, branch marco4-sincroniza-reconhecimento
 ApresentacaoTest > cada_estado_tem_titulo_e_tom PASSED
 ApresentacaoTest > movimento_em_portugues PASSED
+ApresentacaoTest > recusa_do_comando_diferencia_alerta_ja_reconhecido PASSED
 ApresentacaoTest > fc_arredondada_e_hora_local PASSED
 ApresentacaoTest > status_do_comando_explica_o_ciclo_2 PASSED
+ApresentacaoTest > fc_alta_com_movimento_nao_diz_dentro_do_esperado PASSED
 ComandoDoAlertaTest > comando_em_andamento_aparece_mesmo_sem_horario PASSED
 ComandoDoAlertaTest > reconhecido_neste_alerta_esconde_o_botao_e_mostra_o_status PASSED
 ComandoDoAlertaTest > sem_comando_pode_reconhecer PASSED
@@ -20,4 +22,4 @@ UrlTest > recusa_vazio_e_so_o_esquema PASSED
 UrlTest > recusa_http PASSED
 UrlTest > recusa_sem_esquema PASSED
 
-20 testes, 0 falhas
+22 testes, 0 falhas

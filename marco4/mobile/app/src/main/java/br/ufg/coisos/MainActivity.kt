@@ -136,7 +136,7 @@ class CuidadorViewModel(app: Application) : AndroidViewModel(app) {
                 null                       // o status do comando aparece na tela
             } catch (e: ErroApi) {
                 if (e.codigo == 401) { sair("Sessão expirou, entre de novo"); return@launch }
-                if (e.codigo == 409) "Não há alerta ativo para reconhecer" else e.message
+                if (e.codigo == 409) textoRecusaComando(e.message) else e.message
             } catch (e: Exception) {
                 "Falha de rede: ${e.message}"
             }
@@ -431,7 +431,7 @@ fun TelaDetalhes(vm: CuidadorViewModel) {
 
 @Composable
 fun CartaoEstado(r: Resumo) {
-    val a = aparenciaDoEstado(r.estado)
+    val a = aparenciaDoEstado(r.estado, r.movimento, r.fcMediaValor)
     val (forte, fundo) = cores(a.tom)
     Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = fundo),
         modifier = Modifier.fillMaxWidth()) {

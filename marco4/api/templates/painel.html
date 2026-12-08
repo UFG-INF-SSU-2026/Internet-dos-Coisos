@@ -114,7 +114,11 @@
         desenharGrafico(d.historicoLeituras || []);
 
         const c = d.comando;
-        porId('btnReconhecer').disabled = d.estado !== 'ATENCAO' || (c && c.status !== 'EXECUTADO');
+        // Mesma regra do app e da API: um reconhecimento por alerta. O histórico vem do mais
+        // recente para o mais antigo; o primeiro item é o início do estado atual.
+        const inicio = d.historico && d.historico.length ? new Date(d.historico[0].horaUtc) : null;
+        const desteAlerta = c && (!inicio || new Date(c.criadoEmUtc) >= inicio);
+        porId('btnReconhecer').disabled = d.estado !== 'ATENCAO' || (c && c.status !== 'EXECUTADO') || desteAlerta;
         if (c) porId('comando').textContent = 'Comando ' + c.commandId + ': ' + c.status +
           (c.confirmadoEmUtc ? ' (confirmado pelo ESP32 às ' + hora(c.confirmadoEmUtc) + ')' : '');
 

@@ -476,6 +476,18 @@ def create_app():
             conexoes.discard(websocket)
 
     # ---------------- ciclo 2: comando do cuidador e ack do ESP32 ----------------
+    def comando_do_alerta_atual(c):
+        """Mesma regra do app (Resumo.comandoDesteAlerta) e do painel: o comando é deste alerta
+        se foi criado no início do estado atual ou depois (o histórico guarda as transições)."""
+        if not monitor.historico:
+            return True
+        try:
+            inicio = datetime.fromisoformat(monitor.historico[-1]['horaUtc'])
+            criado = datetime.fromisoformat(c['criadoEmUtc'])
+            return criado >= inicio
+        except (KeyError, TypeError, ValueError):
+            return False
+
     @app.post('/api/pacientes/{codigo}/comando', tags=['Cuidador'])
     async def criar_comando(request: Request, codigo: str):
         negado = acesso_cuidador(request, codigo)
@@ -486,6 +498,8 @@ def create_app():
         c = dados['comando']
         if c and c['status'] != 'EXECUTADO':     # clique repetido: devolve o mesmo comando
             return JSONResponse(c, 200)
+        if c and comando_do_alerta_atual(c):     # app e painel: um reconhecimento por alerta
+            return JSONResponse({'erro': 'Este alerta ja foi reconhecido'}, 409)
         dados['comando'] = {
             'commandId': 'cmd-' + secrets.token_hex(4), 'tipo': 'RECONHECER_ALERTA',
             'emitidoPor': cuidador, 'status': 'PENDENTE',

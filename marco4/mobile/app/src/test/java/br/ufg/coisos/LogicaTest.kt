@@ -136,6 +136,20 @@ class ApresentacaoTest {
         assertEquals("Aguardando o dispositivo", aparenciaDoEstado("qualquer coisa").titulo)
     }
 
+    @Test fun fc_alta_com_movimento_nao_diz_dentro_do_esperado() {
+        val a = aparenciaDoEstado("NORMAL", "ACTIVE", 135.0)
+        assertEquals(Tom.BOM, a.tom)
+        assertEquals("Frequência cardíaca alta explicada pelo movimento", a.descricao)
+        assertEquals("Frequência cardíaca dentro do esperado", aparenciaDoEstado("NORMAL", "REST", 80.0).descricao)
+        assertEquals("Frequência cardíaca dentro do esperado", aparenciaDoEstado("NORMAL", "ACTIVE", 90.0).descricao)
+    }
+
+    @Test fun recusa_do_comando_diferencia_alerta_ja_reconhecido() {
+        assertEquals("Este alerta já foi reconhecido", textoRecusaComando("Este alerta ja foi reconhecido"))
+        assertEquals("Não há alerta ativo para reconhecer", textoRecusaComando("Nao ha alerta ativo para reconhecer"))
+        assertEquals("Não há alerta ativo para reconhecer", textoRecusaComando(null))
+    }
+
     @Test fun movimento_em_portugues() {
         assertEquals("Em repouso", textoMovimento("REST"))
         assertEquals("Em movimento", textoMovimento("ACTIVE"))

@@ -158,7 +158,20 @@ enum class Tom { BOM, ALERTA, NEUTRO }
 
 data class Aparencia(val titulo: String, val descricao: String, val tom: Tom)
 
-fun aparenciaDoEstado(estado: String): Aparencia = when (estado) {
+/** Mesmo limiar de entrada da regra (FC_LIMIAR_ENTRADA em api/regra.py). */
+const val FC_LIMIAR_BPM = 100.0
+
+/**
+ * Em NORMAL com FC acima do limiar e o ESP32 medindo movimento, a FC alta foi explicada pelo
+ * contexto (o alerta foi suprimido); dizer "dentro do esperado" seria falso.
+ */
+fun aparenciaDoEstado(estado: String, movimento: String = "", fc: Double? = null): Aparencia = when {
+    estado == "NORMAL" && movimento == "ACTIVE" && fc != null && fc > FC_LIMIAR_BPM ->
+        Aparencia("Tudo bem", "Frequência cardíaca alta explicada pelo movimento", Tom.BOM)
+    else -> aparenciaBasica(estado)
+}
+
+private fun aparenciaBasica(estado: String): Aparencia = when (estado) {
     "NORMAL" -> Aparencia("Tudo bem", "Frequência cardíaca dentro do esperado", Tom.BOM)
     "ATENCAO" -> Aparencia("Atenção", "Frequência cardíaca alta com o paciente em repouso", Tom.ALERTA)
     "DADOS_INSUFICIENTES" -> Aparencia("Sem leituras suficientes", "Verifique o sensor e a conexão do dispositivo", Tom.NEUTRO)
@@ -188,3 +201,8 @@ fun instante(iso: String): java.time.Instant? =
 fun horaLocal(iso: String, fuso: ZoneId = ZoneId.systemDefault()): String = try {
     OffsetDateTime.parse(iso).atZoneSameInstant(fuso).format(DateTimeFormatter.ofPattern("HH:mm:ss"))
 } catch (e: Exception) { "—" }
+
+/** 409 do comando: alerta já reconhecido (pelo app ou pelo painel) ou nenhum alerta ativo. */
+fun textoRecusaComando(erro: String?): String =
+    if (erro?.contains("reconhecido") == true) "Este alerta já foi reconhecido"
+    else "Não há alerta ativo para reconhecer"
