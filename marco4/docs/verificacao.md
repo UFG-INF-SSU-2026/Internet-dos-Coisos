@@ -14,9 +14,10 @@ Em `marco4/testes`, com as dependências instaladas:
 
 A suíte não precisa de Wokwi, banco ou rede. A API roda dentro do processo com `TestClient`, as credenciais são geradas por teste, o relógio monotônico é controlado e o TimescaleDB é trocado por um objeto simulado (`FakeHistorico`).
 
-**Resultado registrado (07/12/2026, depois da D37):** 46 testes, 2 deles contra o TimescaleDB real (`test_temporal_real.py`, que sem `DATABASE_URL` é pulado).
-- Execução local: [`evidencias/testes-api.txt`](evidencias/testes-api.txt), com Python 3.14: 44 aprovados e os 2 do TimescaleDB pulados, porque o banco não estava ligado; eles rodam no CI.
-- Antes da D37 eram 54 testes; saíram os 8 do celular como produtor de movimento (leituras do app, validade, atraso e contexto do celular), e entraram 2: o app não envia leituras e o contexto vem do MPU6050.
+**Resultado registrado (08/12/2026, depois da D38):** 47 testes, 2 deles contra o TimescaleDB real (`test_temporal_real.py`, que sem `DATABASE_URL` é pulado).
+- Execução local: [`evidencias/testes-api.txt`](evidencias/testes-api.txt), com Python 3.14: 45 aprovados e os 2 do TimescaleDB pulados, porque o banco não estava ligado; eles rodam no CI.
+- Antes da D37 eram 54 testes; saíram 10 do celular como produtor de movimento (6 das rotas de leituras do app, com validade e atraso, e 4 da regra com o contexto do celular), e entraram 2: o app não envia leituras e o contexto vem do MPU6050. Ficaram 46.
+- Em 08/12 entrou 1 (D38): o mesmo alerta só pode ser reconhecido uma vez, pelo app ou pelo painel.
 - CI no GitHub Actions: roda a cada push na `main`, com Python 3.10 e 3.12 ([histórico de execuções](https://github.com/UFG-INF-SSU-2026/Internet-dos-Coisos/actions/workflows/testes.yml)). A primeira execução, com 42 testes, foi o [run 46039476817](https://github.com/UFG-INF-SSU-2026/Internet-dos-Coisos/actions/runs/46039476817) no merge `6f1a443`. Os relatórios JUnit ficam nos artefatos `relatorio-junit-py3.10` e `relatorio-junit-py3.12`.
 
 **Atualização PR #6 — CI em 27/11/2026:** a suíte Python reportou 56 casos, com zero falhas, zero erros e zero ignorados, nas matrizes Python 3.10 e 3.12. O job usou um serviço TimescaleDB real (timescale/timescaledb:latest-pg17) e executou test_temporal_real.py. O teste confirmou DDL, gravação, consulta e reconstrução do snapshot de leituras, transições e comando. O relatório JUnit da execução está nos artefatos relatorio-junit-py3.10 e relatorio-junit-py3.12 do [run 46068110548](https://github.com/UFG-INF-SSU-2026/Internet-dos-Coisos/actions/runs/46068110548).
@@ -25,7 +26,7 @@ A suíte não precisa de Wokwi, banco ou rede. A API roda dentro do processo com
 | Arquivo de teste | Módulo exercitado | Requisito coberto | Testes |
 |---|---|---|---|
 | `test_regra.py` | `api/regra.py` | Regra com estado e tempo: janela, cobertura, persistência, histerese, silêncio (fixo e adaptativo) e restauração após reinício | 13 |
-| `test_api.py` | `api/app.py` (rotas do ESP32 e do painel) | Autenticação HMAC, autorização dispositivo/paciente/cuidador, ciclo 1 e ciclo 2, `online` adaptativo | 13 |
+| `test_api.py` | `api/app.py` (rotas do ESP32 e do painel) | Autenticação HMAC, autorização dispositivo/paciente/cuidador, ciclo 1 e ciclo 2 (um reconhecimento por alerta, D38), `online` adaptativo | 14 |
 | `test_melhorias.py` | `app.py` (fila, WebSocket, histórico) | Fila FIFO, WebSocket autenticado, `/api/saude` sem dados pessoais | 6 |
 | `test_consolidacao.py` | `app.py` + `temporal.py` + `gerar_config.py` | Gravação, consulta, ciclo de comando, reinício com snapshot e segredos fora do Git | 5 |
 | `test_app_mobile.py` | `app.py` (rotas do app do cuidador) | Token do app, 401 e 403, o app não envia leituras, contexto vindo do MPU6050, ciclo 2 (segundo produtor) pelo app | 7 |
@@ -45,12 +46,28 @@ A lógica que não depende do Android fica em [`Logica.kt`](../mobile/app/src/ma
 |---|---|---|---|
 | `UrlTest` | `urlDaApi` | Só aceita `https://`; recusa `http://`, vazio e URL sem esquema | 4 |
 | `ResumoTest` | `Resumo.de` | Leitura do `/estado`; campos nulos viram "—" (regressão do ensaio 2.0); cobertura, fila, persistência e histórico do painel de detalhes; botão bloqueado com comando em andamento ou paciente em movimento | 7 |
-| `ApresentacaoTest` | `aparenciaDoEstado`, `textoMovimento`, `textoComando`, `horaLocal` | Textos da tela em português; FC arredondada; hora da API no fuso do celular | 4 |
+| `ApresentacaoTest` | `aparenciaDoEstado`, `textoMovimento`, `textoComando`, `textoRecusaComando`, `horaLocal` | Textos da tela em português; FC alta explicada pelo movimento não aparece como "dentro do esperado"; recusa de alerta já reconhecido; FC arredondada; hora da API no fuso do celular | 6 |
 | `ComandoDoAlertaTest` | `Resumo.de` (`comandoDesteAlerta`) | O reconhecimento só aparece, e o botão só some, para o alerta atual (regressão do ensaio completo) | 5 |
 
-**Resultado registrado (07/12/2026):** 20 testes de unidade aprovados. Antes da D37 eram 27; saíram os 7 do acelerômetro (`IntensidadeTest`) e do corpo do envio de movimento (`CorpoMovimentoTest`). Os 2 testes instrumentados Compose (tela de login) rodam no emulador do CI.
+**Resultado registrado (08/12/2026):** 22 testes de unidade aprovados (2 novos em `ApresentacaoTest`, ver o ensaio de 08/12 abaixo). Antes da D37 eram 27; saíram os 7 do acelerômetro (`IntensidadeTest`) e do corpo do envio de movimento (`CorpoMovimentoTest`). Os 2 testes instrumentados Compose (tela de login) rodam no emulador do CI (API 35) e passaram também no emulador local com Android API 37, depois de fixar o `espresso-core` 3.7.0: o 3.5.0, que vinha junto com o `ui-test-junit4`, usa `InputManager.getInstance`, que não existe mais no API 37.
 - Execução local: [`evidencias/testes-app.txt`](evidencias/testes-app.txt).
 - CI: job `app-android` do mesmo workflow. Roda os testes, gera o APK e guarda os artefatos `relatorio-junit-app` e `coisos-cuidador-debug-apk`.
+
+### Ensaio de 08/12/2026: app e painel juntos, depois da D37
+
+Sem Wokwi: um script local fez o papel do ESP32 (lotes assinados a cada 3 s, busca do comando e ACK), com a API em memória, o túnel HTTPS, o APK no emulador (Android API 37) e o painel web aberto ao mesmo tempo.
+
+| Verificação | Resultado |
+|---|---|
+| Login no app | URL `http://` recusada antes da requisição; senha errada → "Usuário ou senha incorretos"; login certo abre o estado |
+| Estados | NORMAL (80 bpm), ATENCAO (135 bpm em repouso, botão ativo), movimento (alerta suprimido), sensor ausente e ESP32 sem contato (`DADOS_INSUFICIENTES`), recuperação |
+| Reconhecer pelo painel | O ESP32 recebeu o comando e confirmou; o app mostrou "Alarme silenciado no dispositivo" e escondeu o botão na consulta seguinte (≤ 2 s) |
+| Reconhecer pelo app | O painel mostrou o comando `EXECUTADO` pelo WebSocket, sem recarregar |
+| Detalhes e Sair | Fila, transições, gráfico e histórico (memória); Sair volta ao login sem a senha |
+
+Dois achados, corrigidos na mesma data:
+- **Reconhecimento repetido pelo painel:** depois do `EXECUTADO`, o app escondia o botão até o próximo alerta, mas o painel o habilitava de novo, e a API aceitava: um segundo comando chegou ao ESP32 para o mesmo alerta. Agora a API responde 409 e o painel usa a mesma regra do app (D38).
+- **Texto do movimento:** com 135 bpm em movimento, o app dizia "Frequência cardíaca dentro do esperado". Agora diz "Frequência cardíaca alta explicada pelo movimento".
 
 ### Complemento do PR #6
 

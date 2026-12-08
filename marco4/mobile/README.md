@@ -8,6 +8,7 @@ O contrato com a API está em [`../contrato/app-v1.json`](../contrato/app-v1.jso
 | Arquivo | Papel |
 |---|---|
 | `Api.kt` | Login → token Bearer; estado; histórico; reconhecer alerta. Só aceita `https://`. |
+| `Logica.kt` | Regras sem Android, testadas na JVM: validação da URL, leitura do `/estado`, se o alerta atual já foi reconhecido e os textos da tela. |
 | `MainActivity.kt` | ViewModel (consulta a cada 2 s) e as telas: login, estado (simples: estado, FC, movimento, dispositivo e o botão de reconhecer) e detalhes (cobertura, fila, gráfico da FC, transições e histórico do banco, como no painel web). |
 
 ## Segurança
@@ -40,12 +41,14 @@ Versões: Gradle 9.9.3 (wrapper no repositório), AGP 9.5.3 com Kotlin embutido,
 ## Limitações conhecidas
 
 - O app faz polling a cada 2 s (não usa o WebSocket do painel).
-- Testes de unidade na JVM: `.\gradlew.bat testDebugUnitTest` (20 testes em `app/src/test`, sobre `Logica.kt`). Os instrumentados estão na seção abaixo; os comportamentos de API do app estão cobertos em `marco4/testes/test_app_mobile.py`.
+- Testes de unidade na JVM: `.\gradlew.bat testDebugUnitTest` (22 testes em `app/src/test`, sobre `Logica.kt`). Os instrumentados estão na seção abaixo; os comportamentos de API do app estão cobertos em `marco4/testes/test_app_mobile.py`.
 
 ## Testes
 
 - Unitários da lógica: `./gradlew testDebugUnitTest`.
 - Interface Compose no emulador: `./gradlew connectedDebugAndroidTest`.
 - Build do APK: `./gradlew assembleDebug`.
+
+No emulador com Android API 37, o `espresso-core` precisa ser o 3.7.0 ou mais novo (fixado no `build.gradle.kts`); o 3.5.0 que vem com o `ui-test-junit4` falha com `NoSuchMethodException: InputManager.getInstance`. O `connectedDebugAndroidTest` desinstala o app ao terminar: instale o APK de novo depois.
 
 Os testes instrumentados atuais verificam os campos do login e a recusa de uma URL HTTPS incompleta. Eles não substituem o ensaio com o Wokwi e a API.

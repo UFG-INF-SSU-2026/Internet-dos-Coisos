@@ -37,10 +37,10 @@ Cada bloco cobre os tópicos combinados; a coluna "Verificação" mostra onde ap
 | Tempo | Na tela | O que dizer | Verificação |
 |---|---|---|---|
 | 0:00–0:40 | README (topo) | **Problema e objetivo:** FC alta durante o esforço gera falso alerta; o objetivo é decidir o alerta pelo contexto de atividade do paciente, medido pelo MPU6050 do ESP32; o cuidador, pelo app, é o segundo produtor ao reconhecer o alerta | — |
-| 0:40–1:40 | Diagrama do README (seção de arquitetura) | ESP32 no Wokwi e app Android como produtores; API FastAPI com fila FIFO única e um consumidor; regra com estado, tempo e validade do contexto; TimescaleDB; painel web e app; comando de volta ao ESP32 com ACK | — |
+| 0:40–1:40 | Diagrama do README (seção de arquitetura) | ESP32 no Wokwi (leituras) e cuidador, pelo app ou pelo painel (comando), como produtores; API FastAPI com fila FIFO única e um consumidor; regra com estado, tempo e contexto do MPU6050; TimescaleDB; painel web e app; comando de volta ao ESP32 com ACK | — |
 | 1:40–2:20 | README, tabela de segurança | **Autenticação e autorização:** ESP32 com HMAC-SHA256 sobre horário, método, rota e corpo (mensagem alterada ou antiga = 401); painel com sessão e senha em hash scrypt; app com token Bearer de 8 h e só HTTPS; vínculo `esp32-borda-01 → patient-0042 → cuidador01` (fora dele = 403). Nenhum segredo no repositório nem no APK. *Opcional:* rodar os comandos abaixo (401, 403, 200) | 3. Segurança |
-| 2:20–2:40 | `docs/` | Documentação técnica: decisões (D1–D36), verificação com o registro do ensaio, guia de implantação | — |
-| 2:40–3:00 | `artigo.pdf` | Artigo de 15 páginas: pergunta, arquitetura, avaliação (latência, tempos da regra, descarte) e o defeito encontrado nas medições | — |
+| 2:20–2:40 | `docs/` | Documentação técnica: decisões (D1–D38), verificação com o registro do ensaio, guia de implantação | — |
+| 2:40–3:00 | `artigo.pdf` | Artigo de 15 páginas: pergunta, arquitetura, avaliação (latência, ciclo de reconhecimento, tempos da regra e efeito do contexto do MPU6050) e o defeito encontrado nas medições | — |
 
 ### Pessoa 2 — Murilo Bernardo: demonstração do sistema (03:00–06:00)
 
@@ -70,7 +70,7 @@ O app já deve estar logado antes deste bloco (login fora do vídeo, para não m
 | 9:00–9:30 | `api/sql/timescaledb.sql` | **Por que TimescaleDB:** séries temporais em 3 hypertables (`leituras`, `eventos_estado`, `comandos`); gravação em segundo plano, sem travar o alerta | 2. Persistência |
 | 9:30–10:15 | SQL + app → **Ver detalhes** | **Armazenar e consultar:** `SELECT count(*) FROM leituras;` e `SELECT ts, estado, razao FROM eventos_estado ORDER BY ts DESC LIMIT 5;` (aparecem o alerta e o reconhecimento dos blocos anteriores); no app, "Consultar histórico" → `Origem: TimescaleDB` | 2. Persistência |
 | 10:15–11:00 | Terminal da API + app | **Reinício:** Ctrl+C na API e subir de novo; o app avisa e volta sozinho; em Ver detalhes, as transições e o último comando foram **restaurados do banco** (D35); a contagem de leituras só cresceu | 2. Persistência, 4. Recuperação |
-| 11:00–11:20 | — | **Testes:** 54 da API (regra, rotas, segurança, app, banco simulado e 2 com o TimescaleDB real), 27 de unidade do app e 2 de interface no emulador do CI | — |
+| 11:00–11:20 | — | **Testes:** 47 da API (regra, rotas, segurança, app, banco simulado e 2 com o TimescaleDB real), 22 de unidade do app e 2 de interface no emulador do CI | — |
 | 11:20–12:00 | Terminal + GitHub Actions | **Executar:** `python -m pytest -q` em `marco4/testes` (~10 s) e `.\gradlew.bat testDebugUnitTest` em `marco4/mobile`; mostrar o último run verde da `main` com os 3 jobs | — |
 
 ### Comandos opcionais da segurança (Pessoa 1, PowerShell)

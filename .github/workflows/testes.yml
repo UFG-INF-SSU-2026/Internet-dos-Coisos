@@ -58,7 +58,7 @@ jobs:
           pip install -r marco4/api/requirements-temporal.txt
 
       # Todos os módulos, inclusive TestarCredenciaisPrivadas (gerar_config em
-      # pasta temporária) e os testes do app (token, leitura atrasada, contexto).
+      # pasta temporária) e os testes do app (token, sem leituras do app, contexto do MPU6050, reconhecimento).
       # O pytest roda os testes unittest sem mudança e gera o relatório JUnit.
       - name: Rodar testes
         working-directory: marco4/testes

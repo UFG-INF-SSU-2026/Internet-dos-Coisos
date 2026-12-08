@@ -116,13 +116,13 @@ Vão para o README com impacto e justificativa, como o PDF permite.
 
 - [ ] TLS no ESP32
 - [x] Teste de integração com TimescaleDB real no CI (PR #6: integração test_temporal_real.py; CI verde em Python 3.10 e 3.12).
-- [x] Testes de unidade do app na JVM (18, CI verde com APK debug como artefato)
+- [x] Testes de unidade do app na JVM (18 na época, 22 hoje; CI verde com APK debug como artefato)
 - [x] Testes instrumentados de interface do app (2 testes Compose do PR #6; o job do emulador falhava por falta de KVM no runner; com o KVM liberado, passaram no CI do PR #8).
 - [x] Recuperar o estado e o comando pendente quando a API reinicia (D35, teste do ciclo de reinício e restauração do TimescaleDB passaram no CI; ensaio manual com banco continua no roteiro 2.5).
 
 ## Revisão de 07/12/2026: app só do cuidador (D37)
 
-Decisão do grupo antes da apresentação final: o app deixa de enviar o movimento do celular. Os itens acima sobre o acelerômetro do celular (seções 1, 2 e 5) ficam como histórico da entrega de 27/11.
+Decisão do grupo antes da apresentação final: o app deixa de enviar o movimento do celular. Os itens acima sobre o acelerômetro do celular (Trilhas A, B e C, complemento do PR #6 e "Fim do dia") ficam como histórico da entrega de 27/11.
 
 - [x] API sem a rota `POST /api/app/leituras` e sem o contexto do celular na regra; testes ajustados (`0cdd921`, 46 testes)
 - [x] App sem acelerômetro; APK gerado de novo (`058a17f`, 20 testes de unidade)
@@ -132,3 +132,13 @@ Decisão do grupo antes da apresentação final: o app deixa de enviar o movimen
 - [ ] Rodar `avaliar.py` de novo com o notebook na tomada e atualizar a Tabela de latência do artigo e o slide 11
 - [ ] Ensaio rápido com o APK novo (Wokwi + API + emulador) antes da apresentação de 11/12
 - [ ] CI verde no PR desta revisão
+
+## Revisão de 08/12/2026: ensaio do app com o painel (D38)
+
+- [x] Ensaio local com APK novo, painel, túnel e ESP32 simulado (verificação, "Ensaio de 08/12/2026")
+- [x] Um reconhecimento por alerta na API e no painel, igual ao app (D38, 47 testes da API)
+- [x] App: FC alta em movimento não aparece como "dentro do esperado"; mensagem de alerta já reconhecido (22 testes de unidade)
+- [x] Testes instrumentados rodando também no emulador API 37 (`espresso-core` 3.7.0)
+- [x] Restos da D37 nos documentos: contagens, roteiro do vídeo, D35, prints do README, comentário do CI
+- [ ] Recompilar `artigo.pdf` (o `.tex` já tem 71 testes, 47 e 22, e as três telas do app)
+- [ ] Ensaio com o Wokwi de verdade antes da apresentação de 11/12

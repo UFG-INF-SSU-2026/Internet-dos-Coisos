@@ -129,12 +129,12 @@ O app só aceita URL `https://`. O Android valida o certificado do túnel com as
 
 ```powershell
 cd marco4\testes
-..\..\.venv\Scripts\python.exe -m pytest -v --junitxml=relatorio-junit.xml test_regra.py test_api.py test_melhorias.py test_consolidacao.py test_app_mobile.py
+..\..\.venv\Scripts\python.exe -m pytest -v --junitxml=relatorio-junit.xml test_regra.py test_api.py test_melhorias.py test_consolidacao.py test_app_mobile.py test_temporal_real.py
 # ou, sem pytest:
-..\..\.venv\Scripts\python.exe -m unittest -v test_regra test_api test_melhorias test_consolidacao test_app_mobile
+..\..\.venv\Scripts\python.exe -m unittest -v test_regra test_api test_melhorias test_consolidacao test_app_mobile test_temporal_real
 ```
 
-O que cada módulo cobre e os resultados registrados estão em [`verificacao.md`](verificacao.md). O CI (`.github/workflows/testes.yml`) roda a mesma suíte a cada push na `main` e guarda o relatório JUnit como artefato.
+O que cada módulo cobre e os resultados registrados estão em [`verificacao.md`](verificacao.md). O CI (`.github/workflows/testes.yml`) roda a mesma suíte (com os 2 testes do TimescaleDB real, que localmente são pulados sem `DATABASE_URL`) a cada push na `main` e guarda o relatório JUnit como artefato.
 
 ## 8. Encerrar
 

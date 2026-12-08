@@ -38,7 +38,7 @@ Um ESP32 simulado no Wokwi mede FC sintética, a partir de uma onda de pulso, e 
 Uma API em FastAPI recebe os lotes por uma fila FIFO, aplica uma regra com janela, cobertura mínima, persistência e histerese, grava leituras, transições e comandos no TimescaleDB e publica o estado no painel web e no aplicativo Android do cuidador.
 O cuidador é o segundo produtor: ao reconhecer o alerta, gera um comando que o ESP32 consome, silenciando o buzzer, e confirma com um ACK.
 A autenticação usa HMAC-SHA256 no dispositivo e, no aplicativo, um token assinado obtido por login, sem chaves no APK, sobre HTTPS validado pelo Android.
-A avaliação combina 68 testes automatizados, executados em integração contínua, com medições reprodutíveis.
+A avaliação combina 71 testes automatizados, executados em integração contínua, com medições reprodutíveis.
 O processamento de um lote ou de um reconhecimento leva cerca de 10 a 20\,ms dentro da API, num notebook na bateria.
 Com a FC em 120\,bpm por 10 minutos, o sistema gera um alerta com o paciente em repouso e nenhum quando o MPU6050 indica movimento.
 \end{abstract}
@@ -337,10 +337,11 @@ Esse trecho tem integridade e autenticidade, mas não sigilo, e admite repetiç�
 \subsection{Aplicativo Android}
 
 O app é nativo, escrito em Kotlin com Jetpack Compose, e não usa bibliotecas de rede além das do próprio Android.
-Tem duas telas:
+Tem três telas:
 \begin{itemize}
   \item \textbf{Login.} Recebe a URL HTTPS do túnel, o usuário e a senha e obtém o token.
-  \item \textbf{Estado.} Consulta a API a cada 2\,s e trata as três situações exigidas: carregamento, falha de comunicação (mantendo o último estado na tela) e resultado. Mostra o estado, a FC e o movimento, e o botão \emph{Reconhecer alerta} só em \texttt{ATENCAO} ainda não reconhecido; uma segunda tela traz os detalhes do painel web (cobertura, fila, gráfico da FC, transições e histórico do banco).
+  \item \textbf{Estado.} Consulta a API a cada 2\,s e trata as três situações exigidas: carregamento, falha de comunicação (mantendo o último estado na tela) e resultado. Mostra o estado, a FC e o movimento, e o botão \emph{Reconhecer alerta} só em \texttt{ATENCAO} ainda não reconhecido (a API e o painel web seguem a mesma regra: um reconhecimento por alerta).
+  \item \textbf{Detalhes.} Traz os dados do painel web (cobertura, fila, gráfico da FC, transições e histórico do banco).
 \end{itemize}
 O app não usa sensores do celular e não envia leituras: o reconhecimento do alerta é a única mensagem que ele produz.
 Uma resposta 401 leva de volta ao login.
@@ -359,8 +360,8 @@ A avaliação responde a quatro perguntas, alinhadas às verificações pedidas 
 Foram usados três instrumentos.
 
 \textbf{Testes automatizados.}
-São 46 testes em Python (\texttt{unittest}, executados com \texttt{pytest}) que exercitam a regra pura e a API completa dentro do processo, com credenciais geradas por teste, relógio monotônico controlado e o banco substituído por um objeto simulado; dois deles usam o TimescaleDB real, que o CI sobe em um contêiner.
-No app, outros 20 testes de unidade em Kotlin (JUnit, executados na JVM, sem emulador) cobrem a lógica que não depende do Android: a exigência de HTTPS, a interpretação da resposta de estado, quando o botão de reconhecer aparece e os textos da tela; dois testes instrumentados verificam a tela de login no emulador.
+São 47 testes em Python (\texttt{unittest}, executados com \texttt{pytest}) que exercitam a regra pura e a API completa dentro do processo, com credenciais geradas por teste, relógio monotônico controlado e o banco substituído por um objeto simulado; dois deles usam o TimescaleDB real, que o CI sobe em um contêiner.
+No app, outros 22 testes de unidade em Kotlin (JUnit, executados na JVM, sem emulador) cobrem a lógica que não depende do Android: a exigência de HTTPS, a interpretação da resposta de estado, quando o botão de reconhecer aparece e os textos da tela; dois testes instrumentados verificam a tela de login no emulador.
 A integração contínua (GitHub Actions) executa as duas suítes a cada envio à \texttt{main}, com Python 3.10 e 3.12 para a API, gera o APK e guarda os relatórios JUnit como evidência.
 
 \textbf{Medições reprodutíveis.}
@@ -385,7 +386,7 @@ Ele cobre o que os testes não alcançam: a interface do app, o certificado real
 
 \subsection{Testes automatizados}
 
-Os 46 testes da API e os 20 de unidade do app passaram localmente (os 2 do TimescaleDB real rodam no CI), e os 2 instrumentados passam no emulador do CI.
+Os 47 testes da API e os 22 de unidade do app passaram localmente (os 2 do TimescaleDB real rodam no CI), e os 2 instrumentados passam no emulador do CI.
 A Tabela~\ref{tab:testes} relaciona os módulos de teste às perguntas de avaliação.
 
 \begin{table}[ht]
